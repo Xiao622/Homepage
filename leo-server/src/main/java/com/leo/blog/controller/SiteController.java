@@ -1,7 +1,7 @@
 package com.leo.blog.controller;
 
 import com.leo.blog.common.Result;
-import com.leo.blog.common.TokenStore;
+import com.leo.blog.common.UserContext;
 import com.leo.blog.dto.SiteInfoVO;
 import com.leo.blog.service.SiteService;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,6 @@ import java.util.Map;
 public class SiteController {
 
     private final SiteService siteService;
-    private final TokenStore tokenStore;
 
     /** GET /api/site */
     @GetMapping("/site")
@@ -49,7 +48,7 @@ public class SiteController {
     public Result<Void> updateAbout(
             @RequestHeader(value = "Authorization", required = false) String auth,
             @RequestBody(required = false) Map<String, Object> content) {
-        if (auth == null || !auth.startsWith("Bearer ") || !tokenStore.valid(auth.substring(7))) {
+        if (!UserContext.isAdmin()) {
             return Result.error(401, "登录已过期，请重新登录");
         }
         siteService.updateAbout(content);
@@ -67,7 +66,7 @@ public class SiteController {
     public Result<Void> updateHomeContent(
             @RequestHeader(value = "Authorization", required = false) String auth,
             @RequestBody(required = false) Map<String, Object> content) {
-        if (auth == null || !auth.startsWith("Bearer ") || !tokenStore.valid(auth.substring(7))) {
+        if (!UserContext.isAdmin()) {
             return Result.error(401, "登录已过期，请重新登录");
         }
         siteService.updateHomeContent(content);

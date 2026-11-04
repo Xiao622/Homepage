@@ -4,7 +4,8 @@ import { siteApi } from '@/api'
 
 /**
  * 首页标签跑马灯（复刻源站 Technology / Design 标签带）。
- * 内容复制两份实现无缝循环滚动。
+ * 两组完全相同的内容首尾相接，位移 -50% 正好等于一组宽度，循环无缝。
+ * 容器固定宽度 + 强制裁剪（overflow/contain），标签再长也不会撑开页面。
  */
 const tags = ref(['TypeScript', 'React', 'Astro', 'Tailwind', 'Node.js', 'Git', 'Docker', 'REST', 'Figma', 'Typography', 'Color', 'Terminal', 'Writing', 'Running'])
 
@@ -20,16 +21,22 @@ onMounted(async () => {
 <template>
   <div class="marquee" aria-hidden="true">
     <div class="marquee__track">
-      <span v-for="(t, i) in [...tags, ...tags]" :key="`${t}-${i}`" class="marquee__tag serif">
-        {{ t }}
-      </span>
+      <div v-for="g in 2" :key="`group-${g}`" class="marquee__group">
+        <span v-for="(t, i) in tags" :key="`${g}-${t}-${i}`" class="marquee__tag serif">
+          {{ t }}
+        </span>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .marquee {
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
+  /* 强制裁剪并把绘制限制在本元素内：内容再长也不会影响页面宽度 */
+  contain: paint;
   border-block: 1px solid var(--card-border);
   padding-block: 0.85rem;
   margin-block: 1.6rem 0.4rem;
@@ -39,12 +46,19 @@ onMounted(async () => {
 
 .marquee__track {
   display: flex;
-  gap: 2.2rem;
   width: max-content;
+  will-change: transform;
   animation: marquee 26s linear infinite;
 }
 .marquee:hover .marquee__track {
   animation-play-state: paused;
+}
+
+/* 每组内部用 gap 排布，结尾补同样的间距，保证组宽 = 一组完整内容 */
+.marquee__group {
+  display: flex;
+  gap: 2.2rem;
+  padding-right: 2.2rem;
 }
 
 .marquee__tag {

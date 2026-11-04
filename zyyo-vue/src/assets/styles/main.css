@@ -14,7 +14,7 @@
 
   /* 布局 */
   --container: 60rem;      /* 常规页面内容宽度 */
-  --board-max: 88.5rem;    /* 首页卡片画板宽度 */
+  --board-max: 64rem;      /* 首页卡片画板宽度：只比内容页宽一档，两侧留白与子页对齐 */
   --page-pad: 1.25rem;
 
   /* 卡片 */
@@ -31,6 +31,7 @@
   /* 背景与文字 */
   --bg: #f3f3f0;
   --bg-soft: #ececea;
+  --bg-overlay: rgba(243, 243, 240, 0.62); /* 背景图遮罩（浅色） */
   --text: #1e293b;
   --muted: #64748b;
   --faint: #94a3b8;
@@ -54,7 +55,7 @@
 }
 
 [data-theme='dark'] {
-  --card-bg: rgba(255, 255, 255, 0.055);
+  --card-bg: rgba(17, 17, 20, 0.72);
   --card-bg-solid: #1a1a1d;
   --card-border: rgba(255, 255, 255, 0.08);
   --card-border-hover: #5f5f66;
@@ -64,6 +65,7 @@
 
   --bg: #0b0b0d;
   --bg-soft: #101013;
+  --bg-overlay: rgba(11, 11, 13, 0.5); /* 背景图遮罩（暗色） */
   --text: #f5f5f5;
   --muted: rgba(245, 245, 245, 0.62);
   --faint: rgba(245, 245, 245, 0.4);
@@ -100,7 +102,10 @@ body {
   font-size: 16px;
   line-height: 1.65;
   color: var(--text);
-  background: var(--bg);
+  background:
+    linear-gradient(var(--bg-overlay), var(--bg-overlay)),
+    url('/background.jpeg') center / cover no-repeat fixed;
+  background-color: var(--bg);
   transition: background-color 0.4s ease, color 0.4s ease;
   -webkit-font-smoothing: antialiased;
 }

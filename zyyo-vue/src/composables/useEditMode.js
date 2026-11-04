@@ -1,31 +1,47 @@
 import { ref, reactive, computed } from 'vue'
-import { authApi, siteApi } from '@/api'
+import { siteApi } from '@/api'
+import { useAuth } from '@/composables/useAuth'
 
 /**
  * 全局编辑模式（单例，多个组件共享同一状态）：
- *  - 登录成功后进入编辑模式，token 持久化到 localStorage（key: Leo-token）
+ *  - 账号登录后仅 ADMIN 可进入编辑模式（enterEditMode 需 role=ADMIN）
  *  - 编辑模式下可编辑 Home 页文字（EditableText 组件），改动进 drafts
  *  - save() 将 { 后端值 + drafts } 整体提交到 PUT /api/site/home-content
  */
-const token = ref(localStorage.getItem('Leo-token') || '')
-const isEditMode = ref(!!token.value)
+const { token, user, isLoggedIn, isAdmin, login: authLogin, logout: authLogout } = useAuth()
+
+const isEditMode = ref(false)
 const homeContent = ref({})   // 后端拉取的 Home 页可编辑文字
 const drafts = reactive({})   // 本次会话的未保存修改（cfgKey -> 新值）
 const loading = ref(false)
 
-/** 登录：校验账号密码，成功进入编辑模式并拉取最新内容。 */
+/** 登录：进入编辑模式仅限 ADMIN（普通用户仅保持登录态）。 */
 async function login(username, password) {
   loading.value = true
   try {
-    const res = await authApi.login({ username, password })
-    token.value = res.token
-    localStorage.setItem('Leo-token', res.token)
-    isEditMode.value = true
-    await loadContent()
-    return true
+    const res = await authLogin(username, password)
+    if (res?.user?.role === 'ADMIN') {
+      isEditMode.value = true
+      await loadContent()
+    }
+    return res
   } finally {
     loading.value = false
   }
+}
+
+/** 进入编辑模式（需已登录且为 ADMIN）。 */
+async function enterEditMode() {
+  if (!isAdmin.value) return false
+  isEditMode.value = true
+  await loadContent()
+  return true
+}
+
+/** 退出编辑模式：仅关闭编辑态，保留账号登录态。 */
+function exitEditMode() {
+  isEditMode.value = false
+  Object.keys(drafts).forEach((k) => delete drafts[k])
 }
 
 /** 拉取 Home 页可编辑文字（覆盖本地 draft）。 */
@@ -60,15 +76,9 @@ async function save() {
   }
 }
 
-/** 退出编辑模式：注销 token 并清空本地编辑状态（保留已保存的后端值供页面展示）。 */
+/** 退出编辑模式并注销账号。 */
 async function logout() {
-  try {
-    await authApi.logout()
-  } catch {
-    /* 网络异常也照常退出本地状态 */
-  }
-  token.value = ''
-  localStorage.removeItem('Leo-token')
+  await authLogout()
   isEditMode.value = false
   Object.keys(drafts).forEach((k) => delete drafts[k])
 }
@@ -81,6 +91,10 @@ const hasDraft = computed(() => Object.keys(drafts).length > 0)
 
 export function useEditMode() {
   return {
+    token,
+    user,
+    isLoggedIn,
+    isAdmin,
     isEditMode,
     homeContent,
     drafts,
@@ -88,6 +102,8 @@ export function useEditMode() {
     loading,
     login,
     logout,
+    enterEditMode,
+    exitEditMode,
     loadContent,
     setDraft,
     save,

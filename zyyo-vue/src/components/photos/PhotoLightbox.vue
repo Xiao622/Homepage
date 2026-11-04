@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { photosApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
 import { t } from '@/i18n'
+import { photoThumb, onThumbError } from '@/utils/photoThumb'
 
 /**
  * 大图弹窗（参照 QQ 相册）：
@@ -223,9 +224,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <img
             v-if="current"
             :key="current.id"
-            :src="current.url"
+            :src="photoThumb(current.url)"
+            :data-full="current.url"
             :alt="current.caption || current.category"
             class="lb-img"
+            @error="onThumbError"
           />
           <button
             v-if="photos.length > 1"

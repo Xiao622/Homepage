@@ -2,7 +2,7 @@ package com.leo.blog.controller;
 
 import com.leo.blog.common.PageResult;
 import com.leo.blog.common.Result;
-import com.leo.blog.common.TokenStore;
+import com.leo.blog.common.UserContext;
 import com.leo.blog.dto.PostVO;
 import com.leo.blog.entity.Tag;
 import com.leo.blog.service.PostService;
@@ -33,7 +33,6 @@ import java.util.List;
 public class PostController {
 
     private final PostService postService;
-    private final TokenStore tokenStore;
 
     /** GET /api/posts?page=1&pageSize=6&tag=本站&keyword=xxx */
     @GetMapping
@@ -127,7 +126,7 @@ public class PostController {
 
     /** 登录态校验：无效时返回 401 Result，有效返回 null。 */
     private Result<Void> requireAdmin(String auth) {
-        if (auth == null || !auth.startsWith("Bearer ") || !tokenStore.valid(auth.substring(7))) {
+        if (!UserContext.isAdmin()) {
             return Result.error(401, "登录已过期，请重新登录");
         }
         return null;

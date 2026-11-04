@@ -60,6 +60,12 @@ const routes = [
     component: () => import('@/views/AlbumView.vue'),
     meta: { title: 'Album — Leo' },
   },
+  {
+    path: '/login',
+    name: 'auth',
+    component: () => import('@/views/AuthView.vue'),
+    meta: { title: 'Account — Leo' },
+  },
   // 兜底：未匹配路由回到首页
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]

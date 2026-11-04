@@ -1,8 +1,7 @@
 <script setup>
-import HeroModel from '@/components/home/HeroModel.vue'
 import { t } from '@/i18n'
 /**
- * 首页 Hero 卡：自我介绍（固定文案，随语言切换）+ 右侧 3D 模型（可拖拽旋转）。
+ * 首页 Hero 卡：自我介绍（固定文案，随语言切换）。右侧 3D 模型栏已移除。
  */
 </script>
 
@@ -20,10 +19,6 @@ import { t } from '@/i18n'
         </svg>
       </RouterLink>
     </div>
-
-    <div class="hero__model">
-      <HeroModel />
-    </div>
   </section>
 </template>
 
@@ -36,7 +31,7 @@ import { t } from '@/i18n'
   min-height: 15rem;
 }
 
-/* 左栏：文字（占剩余宽度） */
+/* 左栏：文字（占满宽度） */
 .hero__main {
   flex: 1;
   min-width: 0;
@@ -44,13 +39,6 @@ import { t } from '@/i18n'
   flex-direction: column;
   justify-content: space-between;
   gap: 1.2rem;
-}
-
-/* 右栏：3D 模型 */
-.hero__model {
-  flex: 0 0 300px;
-  border-left: 1px solid var(--card-border);
-  padding-left: 1.5rem;
 }
 
 .hero__hi {
@@ -84,14 +72,4 @@ import { t } from '@/i18n'
   transition: border-bottom-style 0.15s ease;
 }
 .hero__about:hover { border-bottom-style: solid; }
-
-/* 手机（<640px）：模型隐藏，避免挤压文字 */
-@media (max-width: 639px) {
-  .hero {
-    flex-direction: column;
-  }
-  .hero__model {
-    display: none;
-  }
-}
 </style>

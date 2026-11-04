@@ -1,20 +1,22 @@
 <script setup>
 import { ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTheme } from '@/composables/useTheme'
 import { useMusicPlayer } from '@/composables/useMusicPlayer'
 import { useEditMode } from '@/composables/useEditMode'
+import { useAuth } from '@/composables/useAuth'
 import { t, locale, toggleLang } from '@/i18n'
-import LoginDialog from '@/components/layout/LoginDialog.vue'
 
 /**
- * 顶部导航：Logo + 站点导航（含 About，位于最右） + 语言切换 + 主题开关 + 音乐抽屉开关 + 账户（编辑模式）。
+ * 顶部导航：Logo + 站点导航（含 About，位于最右） + 语言切换 + 主题开关 + 音乐抽屉开关 + 账号入口。
  * 移动端收起为汉堡菜单。
  */
 const { theme, toggle } = useTheme()
 const { open, toggleDrawer } = useMusicPlayer()
 const { isEditMode, logout } = useEditMode()
+const { isLoggedIn, user } = useAuth()
 const route = useRoute()
+const router = useRouter()
 
 const navItems = [
   { label: 'nav.home', to: '/' },
@@ -26,18 +28,18 @@ const navItems = [
 ]
 
 const menuOpen = ref(false)
-const loginOpen = ref(false)
 
 function isActive(to) {
   if (to === '/') return route.path === '/'
   return route.path.startsWith(to)
 }
 
+/** 账号入口：编辑模式中点按退出编辑；否则进入账号中心页。 */
 function onAccountClick() {
   if (isEditMode.value) {
     logout()
   } else {
-    loginOpen.value = true
+    router.push('/login')
   }
 }
 </script>
@@ -96,15 +98,15 @@ function onAccountClick() {
           </svg>
         </button>
 
-        <!-- 账户 / 编辑模式开关 -->
+        <!-- 账号 / 编辑模式开关：未登录显示人形（进入账号中心），编辑模式显示铅笔（退出编辑） -->
         <button
           class="icon-btn"
           :class="{ 'icon-btn--active': isEditMode }"
-          :title="isEditMode ? t('topbar.exitEdit') : t('topbar.adminLogin')"
-          :aria-label="isEditMode ? t('topbar.exitEdit') : t('topbar.adminLogin')"
+          :title="isEditMode ? t('topbar.exitEdit') : isLoggedIn ? t('topbar.account') : t('topbar.adminLogin')"
+          :aria-label="isEditMode ? t('topbar.exitEdit') : t('topbar.account')"
           @click="onAccountClick"
         >
-          <!-- 未登录：人形图标；编辑模式：铅笔图标 -->
+          <!-- 编辑模式：铅笔图标；否则：人形图标（登录后右上角加小圆点） -->
           <svg v-if="!isEditMode" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="8" r="4" />
             <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
@@ -113,6 +115,7 @@ function onAccountClick() {
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
           </svg>
+          <span v-if="isLoggedIn && !isEditMode" class="dot" aria-hidden="true" />
         </button>
 
         <!-- 语言切换（右上角）：中文模式显示 EN，英文模式显示 中 -->
@@ -154,9 +157,6 @@ function onAccountClick() {
         </RouterLink>
       </nav>
     </Transition>
-
-    <!-- 管理员登录弹窗 -->
-    <LoginDialog v-if="loginOpen" @close="loginOpen = false" />
   </header>
 </template>
 
@@ -260,6 +260,19 @@ function onAccountClick() {
   font-weight: 600;
   letter-spacing: 0.03em;
 }
+
+/* 登录态小圆点（账户图标右上角） */
+.dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 1.5px solid var(--card-bg);
+}
+.icon-btn { position: relative; }
 
 .menu-btn { display: inline-flex; }
 

@@ -5,6 +5,7 @@ import { photosApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
 import PhotoLightbox from '@/components/photos/PhotoLightbox.vue'
 import { t } from '@/i18n'
+import { photoThumb } from '@/utils/photoThumb'
 
 /**
  * 相册详情页（/photos/:category）：该相册内的照片网格。
@@ -222,7 +223,13 @@ async function load() {
 }
 
 function onImgError(e) {
-  e.target.closest('figure')?.classList.add('photo--broken')
+  const img = e.target
+  if (!img.dataset.thumbFallback && img.dataset.full) {
+    img.dataset.thumbFallback = '1'
+    img.src = img.dataset.full
+    return
+  }
+  img.closest('figure')?.classList.add('photo--broken')
 }
 
 watch(isEditMode, () => {
@@ -317,7 +324,8 @@ onBeforeUnmount(() => closeLightbox())
       >
         <div class="photo__imgwrap" @click="openLightbox(i)">
           <img
-            :src="p.url"
+            :src="photoThumb(p.url)"
+            :data-full="p.url"
             :alt="p.caption || p.category"
             loading="lazy"
             @error="onImgError"

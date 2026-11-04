@@ -1,7 +1,7 @@
 package com.leo.blog.controller;
 
 import com.leo.blog.common.Result;
-import com.leo.blog.common.TokenStore;
+import com.leo.blog.common.UserContext;
 import com.leo.blog.dto.NoteVO;
 import com.leo.blog.service.NoteService;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +30,6 @@ import java.util.Map;
 public class NoteController {
 
     private final NoteService noteService;
-    private final TokenStore tokenStore;
 
     /** GET /api/notes?order=time|random&keyword=xxx */
     @GetMapping
@@ -89,8 +88,9 @@ public class NoteController {
     }
 
     /** 登录态校验：无效时返回 401 Result，有效返回 null。 */
+    /** 登录态校验：非管理员返回 401 Result，管理员返回 null。 */
     private Result<Void> requireAdmin(String auth) {
-        if (auth == null || !auth.startsWith("Bearer ") || !tokenStore.valid(auth.substring(7))) {
+        if (!UserContext.isAdmin()) {
             return Result.error(401, "登录已过期，请重新登录");
         }
         return null;

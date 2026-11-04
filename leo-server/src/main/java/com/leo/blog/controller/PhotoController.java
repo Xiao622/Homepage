@@ -1,7 +1,7 @@
 package com.leo.blog.controller;
 
 import com.leo.blog.common.Result;
-import com.leo.blog.common.TokenStore;
+import com.leo.blog.common.UserContext;
 import com.leo.blog.dto.PhotoVO;
 import com.leo.blog.service.PhotoService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +39,6 @@ import java.util.Map;
 public class PhotoController {
 
     private final PhotoService photoService;
-    private final TokenStore tokenStore;
 
     /** GET /api/photos?category=街&month=2026-09&limit=4 */
     @GetMapping
@@ -162,7 +161,7 @@ public class PhotoController {
 
     /** 登录态校验：无效时返回 401 Result，有效返回 null。 */
     private Result<Void> requireAdmin(String auth) {
-        if (auth == null || !auth.startsWith("Bearer ") || !tokenStore.valid(auth.substring(7))) {
+        if (!UserContext.isAdmin()) {
             return Result.error(401, "登录已过期，请重新登录");
         }
         return null;
