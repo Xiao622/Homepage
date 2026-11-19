@@ -15,6 +15,23 @@ const statusText = (s) => {
   return (map && map[s]) || s
 }
 
+/** 技术栈：每组一行，组内平均熟练度 + 可展开的逐项明细 */
+const skillRows = computed(() =>
+  (about.value.skillGroups || []).map((g) => {
+    const items = g.items || []
+    const total = items.reduce((sum, s) => sum + s.level, 0)
+    return { title: g.title, items, avg: items.length ? Math.round(total / items.length) : 0 }
+  }),
+)
+
+/** 分组配色已改为单一强调色，见样式中的 --accent */
+
+/** 当前展开的分组索引，同一时间只允许一个（用索引以兼容中英切换） */
+const openSkill = ref(-1)
+function toggleSkill(index) {
+  openSkill.value = openSkill.value === index ? -1 : index
+}
+
 /** 联系方式弹窗（mailto 弹窗 / 图片弹窗），null 表示关闭 */
 const contactModal = ref(null)
 const copied = ref(false)
@@ -98,14 +115,45 @@ async function copyEmail(v) {
         <section id="skills" class="about-sec">
           <h2 class="about-h2 serif">{{ about.skillsTitle }}</h2>
           <p class="about-desc">{{ about.skillsDesc }}</p>
-          <div class="skills card card-pad">
-            <div v-for="(s, i) in about.skills" :key="s.name + i" class="skill">
-              <div class="skill__head">
-                <span>{{ s.name }}</span>
-                <span class="mono skill__pct">{{ s.level }}</span>
-              </div>
-              <div class="skill__bar">
-                <div class="skill__fill" :style="{ width: s.level + '%' }" />
+          <div class="skills-list card">
+            <div
+              v-for="(g, i) in skillRows"
+              :key="g.title"
+              class="skill-row"
+              :class="{ 'is-open': openSkill === i }"
+            >
+              <button
+                type="button"
+                class="skill-row__head"
+                :aria-expanded="openSkill === i"
+                :aria-controls="`skills-panel-${i}`"
+                @click="toggleSkill(i)"
+              >
+                <span class="skill-row__top">
+                  <span class="skill-row__name">{{ g.title }}</span>
+                  <span class="skill-row__meta">
+                    <span class="skill-row__pct mono">{{ g.avg }}%</span>
+                    <span class="skill-row__chev" aria-hidden="true" />
+                  </span>
+                </span>
+                <span class="skill-row__track" aria-hidden="true">
+                  <span class="skill-row__fill" :style="{ width: `${g.avg}%` }" />
+                </span>
+              </button>
+              <div :id="`skills-panel-${i}`" class="skill-row__panel">
+                <div class="skill-row__panel-inner">
+                  <div class="skill-lines">
+                    <div v-for="(s, k) in g.items" :key="s.name + k" class="skill-line">
+                      <div class="skill-line__head">
+                        <span class="skill-line__name">{{ s.name }}</span>
+                        <span class="skill-line__pct mono">{{ s.level }}%</span>
+                      </div>
+                      <div class="skill-line__track">
+                        <span class="skill-line__fill" :style="{ width: `${s.level}%` }" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -418,29 +466,127 @@ async function copyEmail(v) {
 }
 
 /* ---------- 技术栈 ---------- */
-.skills {
+.skills-list {
   display: flex;
   flex-direction: column;
+  padding: 0.55rem 1.25rem 0.9rem;
+}
+.skill-row {
+  border-bottom: 1px solid var(--card-border);
+}
+.skill-row:last-child { border-bottom: 0; }
+.skill-row__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 1rem 0 0.85rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.skill-row__head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.35rem;
+}
+.skill-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.9rem;
 }
-.skill__head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.9rem;
-  margin-bottom: 0.35rem;
+.skill-row__name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--card-text);
+  transition: color 0.2s ease;
 }
-.skill__pct { color: var(--faint); font-size: 0.8rem; }
-.skill__bar {
-  height: 0.5rem;
+.skill-row__head:hover .skill-row__name { color: var(--accent); }
+.skill-row__meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.62rem;
+}
+.skill-row__pct {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--faint);
+}
+.skill-row__chev {
+  width: 0.44rem;
+  height: 0.44rem;
+  border-right: 1.5px solid var(--faint);
+  border-bottom: 1.5px solid var(--faint);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.3s ease, border-color 0.2s ease;
+}
+.skill-row.is-open .skill-row__chev {
+  transform: rotate(225deg) translateY(-1px);
+  border-color: var(--accent);
+}
+.skill-row__track {
+  display: block;
+  height: 8px;
   border-radius: 999px;
   background: var(--card-border);
   overflow: hidden;
 }
-.skill__fill {
+.skill-row__fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), #c9a882);
-  transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--accent);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.skill-row__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.skill-row.is-open .skill-row__panel { grid-template-rows: 1fr; }
+.skill-row__panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.skill-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  padding: 0.15rem 0 1.05rem 0.9rem;
+  border-left: 2px solid color-mix(in srgb, #c9a882 55%, transparent);
+}
+.skill-line__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.3rem;
+}
+.skill-line__name {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.skill-line__pct {
+  font-size: 0.72rem;
+  color: var(--faint);
+}
+.skill-line__track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--card-border);
+  overflow: hidden;
+}
+.skill-line__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #c9a882;
 }
 
 /* ---------- 个人特点 ---------- */

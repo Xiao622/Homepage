@@ -27,7 +27,7 @@ export async function onRequest(context) {
 
   // photos / music / covers → 同源 /media 静态
   // MEDIA_VERSION：媒体内容更新后手动递增，强制所有访客绕过旧缓存拿到新文件
-  const MEDIA_VERSION = '20261013a'
+  const MEDIA_VERSION = '20261104a'
   const media = '/media' + p.slice('/uploads'.length) + '?v=' + MEDIA_VERSION
   return new Response(null, {
     status: 302,
