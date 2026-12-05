@@ -3,7 +3,7 @@ import { useNow } from '@/composables/useNow'
 import { t } from '@/i18n'
 
 /**
- * 首页 Now 卡：实时时钟（复刻源站的金色数字时钟 + 柔和光晕）。
+ * 首页 Now 卡：实时时钟（金色数字时钟 + 柔和光晕）。
  */
 const { now, hhmm, seconds, dateText } = useNow()
 </script>

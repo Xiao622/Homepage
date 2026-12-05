@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 
 /**
  * 音乐抽屉：桌面端右侧悬浮卡，移动端底部弹层。
- * 结构复刻自源站：状态行（Now Playing / Not Playing）→ 进度条与时间 → 曲目列表。
+ * 结构：状态行（Now Playing / Not Playing）→ 进度条与时间 → 曲目列表。
  */
 const {
   tracks,
@@ -28,8 +28,10 @@ const progressText = computed(() => {
 })
 
 function fmt(s) {
-  const m = Math.floor(s / 60)
-  const sec = s % 60
+  // 时长来自音频元数据，带小数；直接取模会吐出 4:28.285714 这种尾巴
+  const total = Math.max(0, Math.floor(Number(s) || 0))
+  const m = Math.floor(total / 60)
+  const sec = total % 60
   return `${m}:${String(sec).padStart(2, '0')}`
 }
 </script>

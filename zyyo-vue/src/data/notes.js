@@ -1,5 +1,5 @@
 /**
- * 随记（Notes）Mock 数据 —— 一句话式生活记录，摘自 Leo.net/notes。
+ * 随记（Notes）Mock 数据 —— 一句话式生活记录，离线开发时使用。
  * expandable: true 表示原始卡片可展开查看更多，这里给出全文。
  */
 export default [
@@ -13,7 +13,7 @@ export default [
   {
     id: 3,
     date: '2026-9-14',
-    text: '新的博客上线到 Leo.net，内部开发了很久终于上线了',
+    text: '新的博客上线了，内部开发了很久终于上线了',
     expandable: false,
   },
   {

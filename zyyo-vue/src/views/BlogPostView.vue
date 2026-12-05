@@ -4,11 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { blogApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
 import EditorToolbar from '@/components/blog/EditorToolbar.vue'
+import { cleanContent, figureHtml, IMG_WIDTHS, IMG_ALIGNS, IMG_WIDTH_LABEL } from '@/utils/blogImage'
 import { t } from '@/i18n'
 
 /**
  * 文章详情页（/blog/:slug）：
- *  - 展示：标题 / 日期 / 标签 / 正文（HTML 富文本）+ 右侧「On this page」目录列（完全还原 zyyo）
+ *  - 展示：标题 / 日期 / 标签 / 正文（HTML 富文本）+ 右侧「On this page」目录列（贴合本站样式）
  *  - 编辑模式（管理员登录后）：直接在页面内编辑（与 Home 页编辑模式一致），
  *    正文选中文字时出现 Word 同款样式栏；底部浮动保存条，改动后保存。
  *  - 删除仍在详情页（仅编辑模式显示）。
@@ -35,40 +36,181 @@ const dirty = ref(false)
 const saved = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
-const pastingImage = ref(false) // 正文正在上传粘贴的图片
 
-/* ================= 正文粘贴图片（Ctrl+V） =================
- * 编辑模式下，在正文中粘贴图片（截图等）→ 自动上传到 uploads/blog/ →
- * 把返回的图片地址以 <img> 插入光标处。纯文本粘贴行为不受影响。 */
-async function onBodyPaste(e) {
-  if (!isEditMode.value || pastingImage.value) return
-  const items = e.clipboardData?.items
-  if (!items) return
-  const imageItem = Array.from(items).find(
-    (it) => it.kind === 'file' && it.type.startsWith('image/'),
-  )
-  if (!imageItem) return // 不是图片粘贴（纯文本 / 富文本）→ 走默认行为
+/* ================= 正文图片：插入 / 拖拽 / 粘贴 / 排版 =================
+ * 编辑模式下三种加图方式：顶栏「＋ 图片」、直接把图片拖进正文、Ctrl+V 粘贴截图。
+ * 图片统一上传到 uploads/blog/，插入时包成
+ *   <figure data-w="full|wide|half" data-align="center|left|right"><img><figcaption>
+ * 图注（figcaption）可原地输入；点击已有图片浮出小工具条：宽度三档 / 对齐 / 替换 / 删除。
+ * 正文里所有排版信息都写在 figure 的 data-* 属性上，不依赖内联样式，换主题也不会串。 */
+const imgInput = ref(null)      // 隐藏的文件选择器
+const uploading = ref(0)        // 正在上传的图片数量（>0 时显示上传提示）
+const dragOver = ref(false)     // 图片正拖到正文上方
+const selectedFig = ref(null)   // 当前选中的图块
+const imgBar = ref({ left: '0px', top: '0px', visible: false })
+let savedRange = null           // 插入位置记忆（点顶栏按钮时选区已经丢失）
+let replaceTarget = null        // 「替换」模式下的目标 <img>
 
-  e.preventDefault()
-  const file = imageItem.getAsFile()
-  if (!file) return
-  pastingImage.value = true
+/** 记住正文里的光标位置 */
+function rememberCaret() {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0) return
+  const r = sel.getRangeAt(0)
+  if (bodyEl.value && bodyEl.value.contains(r.startContainer)) savedRange = r.cloneRange()
+}
+
+/** 在光标处插入一段 HTML（无光标时追加到末尾） */
+function insertAtCaret(html) {
+  const host = bodyEl.value
+  if (!host) return
+  host.focus()
+  const sel = window.getSelection()
+  if (savedRange && host.contains(savedRange.startContainer)) {
+    sel.removeAllRanges()
+    sel.addRange(savedRange)
+  } else {
+    const r = document.createRange()
+    r.selectNodeContents(host)
+    r.collapse(false)
+    sel.removeAllRanges()
+    sel.addRange(r)
+  }
+  document.execCommand('insertHTML', false, html)
+  rememberCaret()
+}
+
+/** 逐个上传并插入（多选 / 多张粘贴都支持） */
+async function uploadAndInsert(files) {
+  if (!files.length) return
+  uploading.value += files.length
   try {
-    const url = await blogApi.uploadImage(file)
-    if (bodyEl.value) {
-      bodyEl.value.focus()
-      document.execCommand(
-        'insertHTML',
-        false,
-        `<img src="${url}" alt="" style="max-width:100%;border-radius:10px;margin:0.6rem 0;">`,
-      )
+    for (const file of files) {
+      const url = await blogApi.uploadImage(file)
+      insertAtCaret(figureHtml(url, file.name.replace(/\.[^.]+$/, '')))
+      uploading.value -= 1
       markDirty()
     }
   } catch (err) {
+    uploading.value = 0
     alert(err.message || t('blog.uploadFailed'))
-  } finally {
-    pastingImage.value = false
   }
+}
+
+/** 打开文件选择器（新增模式） */
+function openPicker() {
+  if (!imgInput.value) return
+  replaceTarget = null
+  imgInput.value.click()
+}
+
+/** 打开文件选择器（替换选中图片） */
+function pickReplace() {
+  const img = selectedFig.value?.querySelector('img')
+  if (!img) return
+  replaceTarget = img
+  imgInput.value?.click()
+}
+
+async function onPickFiles(e) {
+  const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'))
+  e.target.value = '' // 允许重复选同一张
+  if (!files.length) return
+
+  if (replaceTarget) {
+    const target = replaceTarget
+    replaceTarget = null
+    uploading.value += 1
+    try {
+      target.src = await blogApi.uploadImage(files[0])
+      markDirty()
+    } catch (err) {
+      alert(err.message || t('blog.uploadFailed'))
+    } finally {
+      uploading.value -= 1
+    }
+    return
+  }
+  await uploadAndInsert(files)
+}
+
+/** Ctrl+V 粘贴截图：交给统一的上传插入流程；纯文本粘贴不受影响 */
+async function onBodyPaste(e) {
+  if (!isEditMode.value) return
+  const items = e.clipboardData?.items
+  if (!items) return
+  const files = Array.from(items)
+    .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+    .map((it) => it.getAsFile())
+    .filter(Boolean)
+  if (!files.length) return
+  e.preventDefault()
+  await uploadAndInsert(files)
+}
+
+/* ---------- 拖拽插入 ---------- */
+function onBodyDragOver(e) {
+  if (!isEditMode.value) return
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return
+  e.preventDefault()
+  dragOver.value = true
+}
+function onBodyDragLeave(e) {
+  if (!bodyEl.value?.contains(e.relatedTarget)) dragOver.value = false
+}
+async function onBodyDrop(e) {
+  if (!isEditMode.value) return
+  e.preventDefault()
+  dragOver.value = false
+  const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'))
+  if (!files.length) return
+  // 拖到哪就插到哪：先用鼠标落点定位光标
+  const sel = window.getSelection()
+  if (sel) {
+    const r = document.caretRangeFromPoint?.(e.clientX, e.clientY)
+    if (r && bodyEl.value?.contains(r.startContainer)) {
+      sel.removeAllRanges()
+      sel.addRange(r)
+      savedRange = r.cloneRange()
+    }
+  }
+  await uploadAndInsert(files)
+}
+
+/* ---------- 图片选中与排版工具条 ---------- */
+function onBodyClick(e) {
+  if (!isEditMode.value) return
+  const fig = e.target.closest?.('figure')
+  selectedFig.value = fig && bodyEl.value?.contains(fig) ? fig : null
+  positionImgBar()
+}
+
+function positionImgBar() {
+  const fig = selectedFig.value
+  if (!fig) {
+    imgBar.value = { ...imgBar.value, visible: false }
+    return
+  }
+  const r = fig.getBoundingClientRect()
+  const barW = 372
+  const left = Math.min(Math.max(8, r.left + r.width / 2 - barW / 2), window.innerWidth - barW - 8)
+  let top = r.top - 44
+  if (top < 70) top = r.bottom + 8
+  imgBar.value = { left: `${left}px`, top: `${top}px`, visible: true }
+}
+
+function setFigAttr(key, value) {
+  if (!selectedFig.value) return
+  selectedFig.value.setAttribute(key, value)
+  markDirty()
+  positionImgBar()
+}
+
+function removeFig() {
+  if (!selectedFig.value) return
+  selectedFig.value.remove()
+  selectedFig.value = null
+  imgBar.value = { ...imgBar.value, visible: false }
+  markDirty()
 }
 
 /* ================= 加载 ================= */
@@ -107,6 +249,8 @@ watch(
     await nextTick()
     if (!isEditMode.value) {
       // 切回展示模式：正文 v-html 渲染完成后重建目录
+      selectedFig.value = null
+      imgBar.value = { ...imgBar.value, visible: false }
       buildToc()
       return
     }
@@ -166,6 +310,7 @@ function onScroll() {
     if (el && el.getBoundingClientRect().top <= 130) current = item.id
   }
   activeId.value = current
+  if (imgBar.value.visible) positionImgBar()
 }
 
 /* ================= 保存 / 删除 ================= */
@@ -183,7 +328,7 @@ async function save() {
       date,
       minutes: post.value.minutes ?? 5,
       excerpt: excerptEl.value?.textContent.trim() || '',
-      content: bodyEl.value?.innerHTML || '',
+      content: cleanContent(bodyEl.value?.innerHTML || ''),
       tags: (tagsEl.value?.textContent || '')
         .split(/[,，]/)
         .map((s) => s.trim())
@@ -215,11 +360,23 @@ async function removePost() {
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', positionImgBar)
+  document.addEventListener('click', onDocClick)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', positionImgBar)
+  document.removeEventListener('click', onDocClick)
   clearTimeout(tocTimer)
 })
+
+/** 点到正文外（或图片工具条外）就收起图片工具条 */
+function onDocClick(e) {
+  if (!selectedFig.value) return
+  if (bodyEl.value?.contains(e.target) || e.target.closest?.('.img-bar')) return
+  selectedFig.value = null
+  imgBar.value = { ...imgBar.value, visible: false }
+}
 
 const hasBody = computed(() => !!post.value?.content)
 
@@ -245,6 +402,14 @@ const excerptHtml = computed(() => {
           <RouterLink to="/blog" class="post-page__back">{{ t('blog.back') }}</RouterLink>
           <div v-if="isEditMode" class="post-page__actions">
             <button
+              class="post-page__action post-page__action--accent"
+              :disabled="uploading > 0"
+              :title="t('blog.insertImageHint')"
+              @click="openPicker"
+            >
+              {{ uploading > 0 ? t('blog.pastingImage') : t('blog.insertImage') }}
+            </button>
+            <button
               class="post-page__action post-page__action--danger"
               :disabled="deleting"
               @click="removePost"
@@ -252,6 +417,14 @@ const excerptHtml = computed(() => {
               {{ t('blog.delete') }}
             </button>
           </div>
+          <input
+            ref="imgInput"
+            class="post-page__file"
+            type="file"
+            accept="image/*"
+            multiple
+            @change="onPickFiles"
+          >
         </div>
 
         <!-- 文章头部 -->
@@ -313,22 +486,32 @@ const excerptHtml = computed(() => {
             class="post-page__content"
             v-html="post.content || excerptHtml"
           />
-          <!-- 编辑模式：contenteditable 富文本 + Word 样式栏（Ctrl+V 可直接粘贴图片） -->
+          <!-- 编辑模式：contenteditable 富文本 + Word 样式栏
+               加图：顶栏「＋ 图片」/ 拖拽 / Ctrl+V 粘贴；点击图片可排版 -->
           <div
             v-else
             ref="bodyEl"
             class="post-page__content post-page__content--edit editable"
+            :class="{ 'post-page__content--drop': dragOver }"
             contenteditable="true"
             spellcheck="false"
             @input="markDirty"
             @paste="onBodyPaste"
+            @click="onBodyClick"
+            @mouseup="rememberCaret"
+            @keyup="rememberCaret"
+            @dragover="onBodyDragOver"
+            @dragleave="onBodyDragLeave"
+            @drop="onBodyDrop"
           />
           <EditorToolbar v-if="isEditMode" :container="bodyEl" />
-          <p v-if="pastingImage" class="post-page__pasting">{{ t('blog.pastingImage') }}</p>
+          <p v-if="uploading > 0" class="post-page__pasting">
+            {{ t('blog.pastingImage') }}<template v-if="uploading > 1"> · {{ uploading }}</template>
+          </p>
         </div>
       </div>
 
-      <!-- 右侧目录列：On this page（完全还原 zyyo） -->
+      <!-- 右侧目录列：On this page（贴合本站样式） -->
       <aside v-if="toc.length" class="post-toc">
         <h4 class="post-toc__title">{{ t('blog.onThisPage') }}</h4>
         <nav class="post-toc__nav">
@@ -358,6 +541,42 @@ const excerptHtml = computed(() => {
       <p class="post-page__empty-sub">{{ t('blog.notFoundSub') }}</p>
       <RouterLink to="/blog" class="post-page__back">{{ t('blog.back') }}</RouterLink>
     </div>
+
+    <!-- 编辑模式：图片排版工具条（点击正文图片后浮出） -->
+    <Teleport to="body">
+      <div
+        v-if="isEditMode && imgBar.visible"
+        class="img-bar"
+        :style="{ left: imgBar.left, top: imgBar.top }"
+        @mousedown.prevent
+      >
+        <button
+          v-for="w in IMG_WIDTHS"
+          :key="w"
+          class="img-bar__btn"
+          :class="{ 'img-bar__btn--on': selectedFig?.getAttribute('data-w') === w }"
+          :title="t('blog.imgWidth')"
+          @click="setFigAttr('data-w', w)"
+        >
+          {{ IMG_WIDTH_LABEL[w] }}
+        </button>
+        <span class="img-bar__sep" />
+        <button
+          v-for="a in IMG_ALIGNS"
+          :key="a"
+          class="img-bar__btn"
+          :class="{ 'img-bar__btn--on': selectedFig?.getAttribute('data-align') === a }"
+          @click="setFigAttr('data-align', a)"
+        >
+          {{ t('blog.imgAlign' + (a === 'left' ? 'Left' : a === 'center' ? 'Center' : 'Right')) }}
+        </button>
+        <span class="img-bar__sep" />
+        <button class="img-bar__btn" @click="pickReplace">{{ t('blog.imgReplace') }}</button>
+        <button class="img-bar__btn img-bar__btn--danger" @click="removeFig">
+          {{ t('blog.imgDelete') }}
+        </button>
+      </div>
+    </Teleport>
 
     <!-- 编辑模式浮动保存条（有未保存修改时出现） -->
     <Transition name="fade">
@@ -412,10 +631,15 @@ const excerptHtml = computed(() => {
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
 }
-.post-page__action--danger:hover {
-  color: #ff8282;
-  border-color: #ff8282;
+/* 顶栏按钮：加图按钮用主题粉，与删除的警示红区分 */
+.post-page__action--danger:hover { color: #ff8282; border-color: #ff8282; }
+.post-page__action--accent { color: var(--accent); border-color: var(--accent-soft); }
+.post-page__action--accent:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
+/* 隐藏的文件选择器（顶栏「＋ 图片」触发） */
+.post-page__file { display: none; }
 .post-page__action:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ============ 文章头部 ============ */
@@ -496,6 +720,41 @@ const excerptHtml = computed(() => {
   display: block;
   box-shadow: 0 6px 20px -8px var(--shadow-color, rgba(0, 0, 0, 0.3));
 }
+/* ---- 图块：figure + 图注（宽度 / 对齐写在 data-w、data-align 上）---- */
+.post-page__content :deep(figure) { margin: 1.7rem 0; }
+.post-page__content :deep(figure img) {
+  width: 100%;
+  margin: 0;
+  box-shadow: 0 0 0 1px var(--card-border), 0 10px 28px -14px var(--shadow-color, rgba(0, 0, 0, 0.45));
+}
+.post-page__content :deep(figure[data-w="wide"] img) { width: 78%; }
+.post-page__content :deep(figure[data-w="half"] img) { width: 50%; }
+.post-page__content :deep(figure[data-align="center"] img) { margin-left: auto; margin-right: auto; }
+.post-page__content :deep(figure[data-align="left"] img) { margin-left: 0; margin-right: auto; }
+.post-page__content :deep(figure[data-align="right"] img) { margin-left: auto; margin-right: 0; }
+.post-page__content :deep(figcaption) {
+  margin-top: 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  text-align: center;
+  font-family: inherit;
+}
+.post-page__content:not(.post-page__content--edit) :deep(figcaption:empty) { display: none; }
+/* 编辑模式：图片 hover 出现虚线描边，空图注给一行高度提示可编辑 */
+.post-page__content--edit :deep(figure img) {
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.15s ease;
+}
+.post-page__content--edit :deep(figure img:hover) { outline-color: var(--accent); }
+.post-page__content--edit :deep(figcaption:empty) { min-height: 1.4em; }
+/* 拖拽图片到正文上方的落点提示 */
+.post-page__content--drop {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft);
+}
 .post-page__pasting {
   margin: 0.4rem 0 0;
   font-size: 0.78rem;
@@ -531,6 +790,12 @@ const excerptHtml = computed(() => {
 }
 .editable:hover { box-shadow: 0 0 0 1px var(--accent-soft); }
 .editable:focus { box-shadow: 0 0 0 1.5px var(--accent); }
+/* 正文块动辄几千字，一整圈描边会拉出两条贯穿全屏的粉线；正文不加框，
+ * 靠「＋ 图片」按钮和图片 hover 态提示可编辑 */
+.post-page__content--edit:hover,
+.post-page__content--edit.editable:hover,
+.post-page__content--edit:focus,
+.post-page__content--edit.editable:focus { box-shadow: none; }
 
 /* ============ 右侧目录列（On this page）============ */
 .post-toc {
@@ -648,4 +913,48 @@ const excerptHtml = computed(() => {
   color: #34d399;
   white-space: nowrap;
 }
+
+/* ============ 图片排版工具条（点击正文图片后浮出） ============ */
+.img-bar {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+.img-bar__btn {
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.42rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #e8e8ea;
+  font-size: 0.78rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.img-bar__btn:hover { background: rgba(255, 255, 255, 0.14); }
+.img-bar__btn--on { background: rgba(255, 130, 130, 0.28); color: #fff; }
+.img-bar__btn--danger { color: #ff9a9a; }
+.img-bar__btn--danger:hover { background: rgba(255, 130, 130, 0.24); }
+.img-bar__sep {
+  width: 1px;
+  height: 1.15rem;
+  margin: 0 5px;
+  background: rgba(255, 255, 255, 0.18);
+}
 </style>
+
+

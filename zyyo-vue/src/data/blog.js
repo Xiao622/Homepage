@@ -1,11 +1,11 @@
 /**
- * 博客文章 Mock 数据（内容摘自 Leo.net 公开页面，用于前端先行复刻）。
+ * 博客文章 Mock 数据（离线开发时使用，真实内容以接口为准）。
  * 对接 Spring Boot 后由 src/api/modules/blog.js 请求真实接口替换。
  * 字段约定：
  *   id       唯一标识
  *   date     YYYY.MM.DD
  *   title    标题
- *   excerpt  摘要（复刻中取原文开头）
+ *   excerpt  摘要（离线数据取正文开头）
  *   tags     标签数组
  *   minutes  阅读时长（min）
  */
@@ -80,7 +80,7 @@ export default [
   },
 ]
 
-/** 全站标签云（含文章数）。复刻自 /blog 页 Tags 侧栏。 */
+/** 全站标签云（含文章数），与 /blog 页 Tags 侧栏一致。 */
 export const tags = [
   { name: '实用分享', count: 12 },
   { name: '记录点滴', count: 7 },

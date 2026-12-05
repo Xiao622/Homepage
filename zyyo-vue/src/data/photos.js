@@ -1,6 +1,6 @@
 /**
  * 相册（Photos）Mock 数据。
- * 真实相片属于站点作者版权内容，复刻中以 SVG 占位图展示结构；
+ * 真实相片尚未入库时，用 SVG 占位图展示版式；
  * 对接 Spring Boot 后，接口返回的 image 字段直接替换占位图。
  */
 export const categories = [

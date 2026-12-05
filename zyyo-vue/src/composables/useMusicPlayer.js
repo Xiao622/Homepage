@@ -14,6 +14,9 @@ const playing = ref(false)
 const progress = ref(0) // 0 ~ 100
 const duration = ref(0) // 秒
 const open = ref(false)
+const volume = ref(0.8) // 0 ~ 1
+const muted = ref(false)
+const repeat = ref(false) // 单曲循环
 
 let progressTimer = null
 let audioEl = null
@@ -21,6 +24,7 @@ let audioEl = null
 function getAudio() {
   if (!audioEl) {
     audioEl = new Audio()
+    audioEl.preload = 'metadata'
     audioEl.addEventListener('timeupdate', () => {
       if (audioEl.duration > 0) {
         duration.value = audioEl.duration
@@ -28,6 +32,13 @@ function getAudio() {
       }
     })
     audioEl.addEventListener('ended', () => {
+      // 单曲循环：回到开头继续放，不切歌
+      if (repeat.value) {
+        audioEl.currentTime = 0
+        progress.value = 0
+        audioEl.play().catch(() => {})
+        return
+      }
       progress.value = 0
       next()
     })
@@ -36,6 +47,14 @@ function getAudio() {
   }
   return audioEl
 }
+
+/** 音量 / 静音同步到真实音频 */
+watch([volume, muted], ([v, m]) => {
+  if (audioEl) {
+    audioEl.volume = v
+    audioEl.muted = m
+  }
+})
 
 async function ensureTracks() {
   if (!tracks.value.length) {
@@ -64,6 +83,8 @@ function play() {
   if (track.url) {
     // 真实音频：设置 src 后播放（重复选择同一首时从头播）
     const audio = getAudio()
+    audio.volume = volume.value
+    audio.muted = muted.value
     if (audio.src !== track.url) {
       audio.src = track.url
       audio.currentTime = 0
@@ -83,6 +104,10 @@ function play() {
     const step = 100 / ((track.duration || 180) / 0.6)
     progress.value += step
     if (progress.value >= 100) {
+      if (repeat.value) {
+        progress.value = 0
+        return
+      }
       progress.value = 0
       next()
     }
@@ -127,11 +152,33 @@ function togglePlay() {
   playing.value ? pause() : play()
 }
 
+/** 按百分比跳转（0~100）：真实音频改 currentTime，占位曲目只推进进度 */
+function seek(percent) {
+  const track = currentTrack.value
+  if (!track) return
+  const pct = Math.max(0, Math.min(100, Number(percent) || 0))
+  if (track.url && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+    audioEl.currentTime = (pct / 100) * audioEl.duration
+  }
+  progress.value = pct
+}
+
+/** 按秒快进 / 快退 */
+function seekBy(seconds) {
+  const track = currentTrack.value
+  if (!track) return
+  const total =
+    track.url && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0
+      ? audioEl.duration
+      : track.duration || 180
+  const current = (progress.value / 100) * total
+  seek(((current + seconds) / total) * 100)
+}
+
 function next() {
   if (currentIndex.value < 0) return select(0)
   select((currentIndex.value + 1) % tracks.value.length)
 }
-
 function prev() {
   if (currentIndex.value < 0) return select(0)
   select((currentIndex.value - 1 + tracks.value.length) % tracks.value.length)
@@ -158,9 +205,14 @@ export function useMusicPlayer() {
     progress,
     duration,
     open,
+    volume,
+    muted,
+    repeat,
     ensureTracks,
     select,
     togglePlay,
+    seek,
+    seekBy,
     next,
     prev,
     close,

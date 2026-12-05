@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { siteApi } from '@/api'
 
 /**
- * 首页标签跑马灯（复刻源站 Technology / Design 标签带）。
+ * 首页标签跑马灯（Technology / Design 标签带）。
  * 两组完全相同的内容首尾相接，位移 -50% 正好等于一组宽度，循环无缝。
  * 容器固定宽度 + 强制裁剪（overflow/contain），标签再长也不会撑开页面。
  */

@@ -2,7 +2,7 @@
  * 音乐播放器 Mock 数据（VITE_USE_MOCK=true 时使用）。
  * 结构与后端 GET /api/music/tracks 返回一致：
  * { id, title, enTitle, artist, duration, coverSeed }
- * 复刻阶段无真实音频源：播放由 useMusicPlayer 模拟进度推进；
+ * 离线数据没有音频源：播放由 useMusicPlayer 模拟进度推进；
  * 接入真实音频后，把 url 换成真实音频地址即可无缝切换。
  */
 export default [

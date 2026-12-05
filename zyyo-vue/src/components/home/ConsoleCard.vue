@@ -1,9 +1,10 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { t, locale } from '@/i18n'
+import { blogApi } from '@/api'
 
 /**
- * 首页 Console 卡：仿终端输出（复刻源站的 "featured" 控制台卡片）。
+ * 首页 Console 卡：仿终端输出（站点的 featured 控制台卡片）。
  *
  * 打字机效果：问题（$ cmd）逐字打出 → 停顿 → 回答逐字打出 → 停顿，
  * 然后切换到下一组问答，无限循环。
@@ -12,7 +13,18 @@ import { t, locale } from '@/i18n'
  * 不会出现「上一个答案 + 下一个问题」的错位）。
  * 问答对随语言切换（命令保持英文，输出双语）。
  */
-const pairs = computed(() => t('home.consolePairs'))
+/** 真实文章数（取不到就用文案里的兜底） */
+const postTotal = ref(null)
+
+const pairs = computed(() => {
+  const base = t('home.consolePairs') || []
+  const n = postTotal.value
+  if (n === null) return base
+  /* `ls ./blog` 的输出跟真实文章数走，起始年份固定 2022 */
+  return base.map((p) =>
+    p.cmd === 'ls ./blog' ? { ...p, out: t('home.consoleBlogOut', { n }) } : p,
+  )
+})
 
 const CHAR_MS = 55        // 每个字符的打字间隔（毫秒），慢速打字感
 const PAUSE_AFTER_CMD = 450   // 问题打完后的停顿
@@ -67,6 +79,21 @@ function tick() {
 
 onMounted(() => {
   timer = setInterval(tick, CHAR_MS)
+  /* 取真实文章数；拿到后从头重放，避免打字打到一半换文案 */
+  blogApi
+    .getPosts({ page: 1, pageSize: 1 })
+    .then((data) => {
+      if (typeof data?.total === 'number') {
+        postTotal.value = data.total
+        pairIdx.value = 0
+        line1.value = ''
+        line2.value = ''
+        stage.value = 0
+      }
+    })
+    .catch(() => {
+      /* 接口不可用时保持兜底文案 */
+    })
 })
 onBeforeUnmount(() => {
   clearInterval(timer)

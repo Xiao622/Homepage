@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 /**
- * 路由表 —— 与 Leo.net 页面目录一一对应。
+ * 路由表：站点各页面。
  * 新增页面：在 views 下建组件 → 在这里注册一条路由即可。
  * 页面组件统一按「目录结构」组织在 src/views/<Page>View.vue。
  */
@@ -66,8 +66,13 @@ const routes = [
     component: () => import('@/views/AuthView.vue'),
     meta: { title: 'Account — Leo' },
   },
-  // 兜底：未匹配路由回到首页
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+  // 兜底：未匹配的地址进 404 页（保留原地址，方便点返回）
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: '404 — Leo' },
+  },
 ]
 
 const router = createRouter({

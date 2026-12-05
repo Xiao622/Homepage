@@ -38,19 +38,23 @@ export default {
     modelLoading: 'Loading model…',
     modelUnavailable: 'Model unavailable',
     nowPlaying: 'Now Playing',
-    notPlaying: 'Not playing — choose a song below',
+    notPlaying: 'Not playing — tap to open the player',
     nowLabel: 'Now',
     consoleTitle: '~/Leo',
     consolePairs: [
       { cmd: 'whoami', out: 'Leo — a builder of quiet tools' },
-      { cmd: 'ls ./blog', out: '28 posts · since 2020' },
+      { cmd: 'ls ./blog', out: 'since 2022' },
       { cmd: 'cat motto.txt', out: "We'll meet again eventually." },
       { cmd: 'make today smoother', out: '✓ small tool deployed. go for a run.' },
     ],
+    /* dynamic output for `ls ./blog`: count from the API, start year fixed at 2022 */
+    consoleBlogOut: '{n} posts · since 2022',
     mapTitle: 'Map · Liaoning University (Puhe Campus)',
     mapName: 'Liaoning University (Puhe Campus)',
     mapAddr: 'No. 58 Daoyi South Street, Shenbei New District, Shenyang, Liaoning',
     mapOpen: 'Open in map ↗',
+    mapLazy: 'Click to load the map',
+    mapLazyHint: 'Loads only when you tap',
     quote: 'Winter comes around again and again; those who are meant to meet will meet again.',
     quoteFrom: '— Broken thoughts',
     photosLabel: 'Photos',
@@ -66,7 +70,7 @@ export default {
     title: 'About Leo',
     sub: 'Slow writing, slow living.',
     intro:
-      "I'm Fu, known as Leo in English — a quiet-but-wild green old man [INFJ]. I graduated in 2023 and started blogging in my first year of work, hoping to leave some traces of myself on the internet. I love music and games, occasionally attend comic conventions, and cosplay characters I admire and long for. I enjoy writing and recording the crumbs of daily life; my novel “The Cage of Fate” is being updated...",
+      "I'm Fu, known as Leo in English — a quiet-but-wild green old man [INFJ]. I graduated in 2023 and started blogging back in college, hoping to leave some traces of myself on the internet. I love music and games, occasionally attend comic conventions, and cosplay characters I admire and long for. I enjoy writing and recording the crumbs of daily life; my novel “The Cage of Fate” is being updated...",
     contacts: [
       { type: 'link', label: 'GitHub', value: 'Xiao622', href: 'https://github.com/Xiao622/' },
       { type: 'mailto', label: 'Email', value: '2468132707@qq.com' },
@@ -93,8 +97,8 @@ export default {
     ],
     statsTitle: 'Some numbers',
     stats: [
-      { label: 'Posts', value: '31' },
-      { label: 'Writing', value: '6 yrs' },
+      { label: 'Posts', value: '16' },
+      { label: 'Writing', value: '4 yrs' },
       { label: 'Height', value: '182cm' },
       { label: 'Base', value: 'Shenyang' },
     ],
@@ -103,12 +107,12 @@ export default {
       'The blog started in 2022 and has gone through domain changes and backend upgrades: fuxiaotian19.online → https://fuxiaotian.tech/ . That has to do with my budget — renewing domains and servers is really expensive... Each move also brought UI polish and features that matched how I thought at the time. Right now I want to make this a personal blog about everyday life.',
     history: [
       {
-        year: '2020',
+        year: '2022',
         title: 'Started blogging',
         text: 'While working at Liaoning Post & Telecom Planning & Data Institute, I built the habit of organizing my thoughts and writing them on CSDN. As AI grew and spread, I used CSDN less and less.',
       },
       {
-        year: '2022',
+        year: '2023',
         title: 'Exploring the frontend',
         text: 'Compared with the backend, the backend felt too dull, so I spent a long time learning frontend effects.',
       },
@@ -224,6 +228,12 @@ export default {
   },
 
   /* ---------- Blog ---------- */
+  notFound: {
+    title: 'Nothing lives at this address',
+    sub: 'It may be a typo, or this page moved away a while ago.',
+    home: 'Back home',
+    blog: 'Read the blog',
+  },
   blog: {
     searchPlaceholder: 'Search titles…',
     newPost: '＋ New post',
@@ -257,6 +267,14 @@ export default {
     publishFailed: 'Publish failed, please retry',
     uploadFailed: 'Image upload failed',
     pastingImage: 'Uploading image…',
+    insertImage: '+ Image',
+    insertImageHint: 'Insert an image (or drag one into the body / paste a screenshot)',
+    imgWidth: 'Image width',
+    imgAlignLeft: 'Left',
+    imgAlignCenter: 'Center',
+    imgAlignRight: 'Right',
+    imgReplace: 'Replace',
+    imgDelete: 'Delete',
     editMode: 'Edit mode',
     hasUnsaved: ' · unsaved changes',
   },
@@ -388,6 +406,27 @@ export default {
     uploadFailed: 'Upload failed',
     playing: 'PLAYING',
     ep: 'EP',
+    /* Vinyl page */
+    kicker: 'MUSIC · TURNTABLE',
+    tagline: 'Feel the warmth of music — where modern meets retro.',
+    metaTracks: '{n} TRACKS',
+    metaRpm: '33⅓ RPM',
+    metaMaster: 'STEREO MASTER',
+    vinylSeries: 'LEO TAPES · SIDE A',
+    statusStandby: 'STANDBY',
+    statusNowSpinning: 'NOW SPINNING',
+    statusPaused: 'PAUSED',
+    panelSide: 'SIDE A · {n}',
+    chipLoop: 'LOOP',
+    chipMute: 'MUTE',
+    listTitle: 'TRACKS · SIDE A',
+    listCount: '{n} TRACKS',
+    keysHint: 'SPACE play · ← → seek · ↑ ↓ volume · M mute',
+    volumeLabel: 'Volume',
+    seekAria: 'Playback progress',
+    vinylAria: 'Drag the record to seek',
+    enTitleLabel: 'English title',
+    enTitlePlaceholder: 'Optional, e.g. SWAY TO MY BEAT',
     /* Player drawer */
     nowPlaying: 'Now Playing',
     paused: 'Paused',
@@ -482,3 +521,4 @@ export default {
     clear: 'Clear formatting',
   },
 }
+

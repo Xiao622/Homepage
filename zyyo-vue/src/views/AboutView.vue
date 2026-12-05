@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { t } from '@/i18n'
+import { computed, ref, onMounted } from 'vue'
+import { t, locale } from '@/i18n'
+import { blogApi } from '@/api'
 
 /**
  * 关于页：个人介绍、联系方式、数据、博客历史、技术栈、个人特点、开源项目、关于小站。
@@ -14,6 +15,34 @@ const statusText = (s) => {
   const map = t('about.statusText')
   return (map && map[s]) || s
 }
+
+/** 真实文章总数（发给 /api/posts 的 total）；取不到时用文案里的默认值 */
+const postTotal = ref(null)
+onMounted(async () => {
+  try {
+    const data = await blogApi.getPosts({ page: 1, pageSize: 1 })
+    if (typeof data?.total === 'number') postTotal.value = data.total
+  } catch {
+    /* 接口不可用时保持默认文案 */
+  }
+})
+
+/**
+ * 「一点数据」前两项跟真实数据走：
+ * 文章数 = 接口 total；写作年数 = 当前年份 - 2022（建站年份）。
+ */
+const stats = computed(() =>
+  (about.value.stats || []).map((s, i) => {
+    if (i === 0 && postTotal.value !== null) {
+      return { ...s, value: String(postTotal.value) }
+    }
+    if (i === 1) {
+      const years = Math.max(1, new Date().getFullYear() - 2022)
+      return { ...s, value: locale.value === 'en' ? `${years} yrs` : `${years} 年` }
+    }
+    return s
+  }),
+)
 
 /** 技术栈：每组一行，组内平均熟练度 + 可展开的逐项明细 */
 const skillRows = computed(() =>
@@ -85,7 +114,7 @@ async function copyEmail(v) {
         <section id="stats" class="about-sec">
           <h2 class="about-h2 serif">{{ about.statsTitle }}</h2>
           <div class="stats-grid">
-            <div v-for="(s, i) in about.stats" :key="s.label + i" class="stat card card-pad">
+            <div v-for="(s, i) in stats" :key="s.label + i" class="stat card card-pad">
               <span class="stat__value serif">{{ s.value }}</span>
               <span class="stat__label">{{ s.label }}</span>
             </div>

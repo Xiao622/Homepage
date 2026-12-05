@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Leo — notes on code and design</title>
+    <link>https://fuxiaotian.tech/blog</link>
+    <description>慢慢写，慢慢生活。代码、设计与生活的笔记。</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Mon, 30 Nov 2026 16:00:00 GMT</lastBuildDate>
+    <atom:link href="https://fuxiaotian.tech/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Leo 站点开发记录 #16：Music 页重做 —— 黑胶、控制台与音乐播放器</title>
+      <link>https://fuxiaotian.tech/blog/202612011644</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612011644</guid>
+      <pubDate>Mon, 30 Nov 2026 16:00:00 GMT</pubDate>
+      <description>Music 页推翻重做：黑胶 + 控制台 + A 面曲目表，补齐音量、静音、单曲循环、seek 和键盘操作，同时保留 Leo 的粉色玻璃卡片与双主题。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #15：首页桌面观感返工 —— 封面流、缩略图与 Hero 瘦身</title>
+      <link>https://fuxiaotian.tech/blog/202611042207</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202611042207</guid>
+      <pubDate>Tue, 03 Nov 2026 16:00:00 GMT</pubDate>
+      <description>首页桌面端集中返工：布局收窄到 64rem，Photos 卡改成 5 张封面流，全站照片换成转正缩略图（原图约 100MB → 5.71MB），Hero 移除 3D 模型栏让首页包从 635kB 降到 14.8kB，跑马灯改为两组等宽 + 强制裁剪，Console 文案同步缩短。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #14：About 页更新 —— 技术栈重写 · 联系弹窗 · 开源精简</title>
+      <link>https://fuxiaotian.tech/blog/202610130043</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610130043</guid>
+      <pubDate>Mon, 12 Oct 2026 16:00:00 GMT</pubDate>
+      <description>About 页集中更新：技术栈按项目真实栈重写为 12 项单项评分，联系方式升级为 GitHub 外链 + Email 发件弹窗 + QQ/微信二维码弹窗，开源项目精简为 Homepage 一条，并修复项目卡片外链 Bug。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #13：Music 音乐上传，音频 + 封面 + 歌名 + 演唱者</title>
+      <link>https://fuxiaotian.tech/blog/202610081600</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610081600</guid>
+      <pubDate>Wed, 07 Oct 2026 16:00:00 GMT</pubDate>
+      <description>音乐功能补齐上传闭环：曲目表加真实音频与封面字段，上传接口落盘 uploads/music，前端编辑模式弹窗上传、卡片删除、真实 &amp;lt;audio&amp;gt; 播放。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #12：Home Photos 联动与踩坑清单</title>
+      <link>https://fuxiaotian.tech/blog/202610071500</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610071500</guid>
+      <pubDate>Tue, 06 Oct 2026 16:00:00 GMT</pubDate>
+      <description>Home 的 Photos 栏展示最近上传的 4 张照片（limit 参数），点击直达相册；修复 Blog 详情页白天模式黑底白字问题，汇总全部踩坑经验。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #11：Music 曲目墙与全局播放器联动</title>
+      <link>https://fuxiaotian.tech/blog/202610061400</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610061400</guid>
+      <pubDate>Mon, 05 Oct 2026 16:00:00 GMT</pubDate>
+      <description>新增 Music 页：MUSIC 大标题配 3 张主推大卡 + 曲目网格；点击即播放，与顶栏抽屉、首页 Now Playing 三方联动。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #10：Photos 相册化、大图弹窗与评论栏</title>
+      <link>https://fuxiaotian.tech/blog/202610051000</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610051000</guid>
+      <pubDate>Sun, 04 Oct 2026 16:00:00 GMT</pubDate>
+      <description>参照 QQ 相册升级为三级结构：相册列表 → 相册详情 → 大图弹窗（翻页、下载、弹窗内上传、作者描述 + 访客评论）。删除照片连带清评论。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #9：Photos 上传、删除、分类与年月筛选</title>
+      <link>https://fuxiaotian.tech/blog/202610031000</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610031000</guid>
+      <pubDate>Fri, 02 Oct 2026 16:00:00 GMT</pubDate>
+      <description>照片页基础功能：格式白名单上传、删除、自由分类、年月筛选；修复浅色主题下日历图标「消失」的 UA 控件颜色问题。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #08：About 页 87 个字段的编辑模式</title>
+      <link>https://fuxiaotian.tech/blog/202610011300</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202610011300</guid>
+      <pubDate>Wed, 30 Sep 2026 16:00:00 GMT</pubDate>
+      <description>关于页全部字段接入编辑：data-path 定位 + 自定义 v-fill 指令回填；保存时自动还原类型（tags 数组、status 中英文、数字字段）。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #07：Notes 随记，当前页编辑与搜索框</title>
+      <link>https://fuxiaotian.tech/blog/202609301400</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609301400</guid>
+      <pubDate>Tue, 29 Sep 2026 16:00:00 GMT</pubDate>
+      <description>随记页时间线成型：当前页直接编辑时间与内容、可新建删除；Notes 与 Blog 页接入 300ms 防抖模糊搜索，标题与正文都能搜到。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #06：Blog 页面内编辑与 Word 同款样式栏</title>
+      <link>https://fuxiaotian.tech/blog/202609291600</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609291600</guid>
+      <pubDate>Mon, 28 Sep 2026 16:00:00 GMT</pubDate>
+      <description>编辑模式升级：放弃弹窗，直接在详情页内编辑；选中文字弹出 Word 同款样式栏（加粗、字号、颜色）；新建文章走空模板页，slug 用年月日时分编号。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #05：Blog 列表、详情页与目录列</title>
+      <link>https://fuxiaotian.tech/blog/202609281500</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609281500</guid>
+      <pubDate>Sun, 27 Sep 2026 16:00:00 GMT</pubDate>
+      <description>Blog 页成型：列表卡片（日期 + 标题 + 摘要 + 标签）、详情页正文 + 右侧 On this page 目录列（滚动高亮），去掉列表卡片右上角的分钟数。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #04：Home 编辑模式，管理员登录与原地编辑</title>
+      <link>https://fuxiaotian.tech/blog/202609272000</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609272000</guid>
+      <pubDate>Sat, 26 Sep 2026 16:00:00 GMT</pubDate>
+      <description>顶栏账户按钮登录后进入编辑模式：页面文字 contenteditable 原地编辑、浮动保存条整体提交；固定文案锁定不可改。修复了编辑不生效的经典 bug。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #03：后端与数据库，Spring Boot + MyBatis-Plus + MySQL</title>
+      <link>https://fuxiaotian.tech/blog/202609251000</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609251000</guid>
+      <pubDate>Thu, 24 Sep 2026 16:00:00 GMT</pubDate>
+      <description>建库建表 8 张，统一返回体与登录 Token；五个业务模块的查询接口全部就绪。顺带解决端口占用与中文乱码两个环境坑。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #02：站点骨架，Home 布局与全局组件</title>
+      <link>https://fuxiaotian.tech/blog/202609231100</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609231100</guid>
+      <pubDate>Tue, 22 Sep 2026 16:00:00 GMT</pubDate>
+      <description>搭出第一个可见版本：顶栏导航、Home 3×3 网格（Hero / Now Playing / 时钟 / Console / Theme / Photos / SiteInfo）、音乐抽屉与加载动画。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #01：项目启动，技术选型与工程搭建</title>
+      <link>https://fuxiaotian.tech/blog/202609220900</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202609220900</guid>
+      <pubDate>Mon, 21 Sep 2026 16:00:00 GMT</pubDate>
+      <description>从零搭站的第一步：选定 Vue 3 + Vite 技术栈，搭好分层目录、axios 接口层与路由骨架，为后续阶段打地基。</description>
+    </item>
+  </channel>
+</rss>

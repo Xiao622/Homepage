@@ -6,7 +6,7 @@ import SiteFooter from '@/components/layout/SiteFooter.vue'
 import MusicPlayer from '@/components/music/MusicPlayer.vue'
 
 /**
- * 首屏加载动画（复刻源站）：深色遮罩 + “Leo” 大字 + 红色扫描线，
+ * 首屏加载动画：深色遮罩 + “Leo” 大字 + 红色扫描线，
  * 动画播完一次后淡出。
  */
 const loading = ref(true)

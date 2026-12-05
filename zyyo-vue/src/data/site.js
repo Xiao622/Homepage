@@ -1,5 +1,5 @@
 /**
- * 站点信息 / 关于页 Mock 数据 —— 摘自 Leo.net/about。
+ * 站点信息 / 关于页 Mock 数据 —— 离线开发时使用。
  */
 
 export const siteInfo = {
@@ -9,7 +9,7 @@ export const siteInfo = {
   footer: '© 2026 Leo · Built with Vue 3 + Vite',
   rss: '#',
   github: 'https://github.com/Xiao622',
-  email: 'mailto:i@Leo.net',
+  email: 'mailto:i@example.com',
 }
 
 export const about = {
@@ -17,7 +17,7 @@ export const about = {
     '我是 Leo，一个喜欢安静工具和干净画面的人。2020 年开始写博客，一直想把它做成「家」的样子——写写字，做点小工具，记录生活里的碎屑。',
   contacts: [
     { label: 'GitHub', value: 'Xiao622', href: 'https://github.com/Xiao622' },
-    { label: 'Email', value: 'i@Leo.net', href: 'mailto:i@Leo.net' },
+    { label: 'Email', value: 'i@example.com', href: 'mailto:i@example.com' },
     { label: 'QQ', value: '3509679579', href: '#' },
     { label: '微信', value: 'Leoynet', href: '#' },
   ],

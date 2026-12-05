@@ -31,14 +31,15 @@ import { t } from '@/i18n'
   min-height: 15rem;
 }
 
-/* 左栏：文字（占满宽度） */
+/* 左栏：文字（占满宽度）
+   整块内容垂直居中，避免卡片被右栏高度撑高后，标题和正文之间空出一大段。 */
 .hero__main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1.2rem;
+  justify-content: center;
+  gap: 1.4rem;
 }
 
 .hero__hi {

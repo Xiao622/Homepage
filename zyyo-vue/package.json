@@ -3,10 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Leo.net 的个人站点复刻 · Vue 3 + Vite 前端（预留 Spring Boot 接口层）",
+  "description": "Leo 个人站点的 Vue 3 + Vite 前端（对接 Spring Boot 接口层）",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "prebuild": "node scripts/gen-feeds.mjs",
+    "gen:feeds": "node scripts/gen-feeds.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

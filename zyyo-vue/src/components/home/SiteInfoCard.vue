@@ -25,7 +25,7 @@ import { t } from '@/i18n'
           <path d="m3 7 9 6 9-6" />
         </svg>
       </a>
-      <a href="#" target="_blank" rel="noopener" title="RSS" aria-label="RSS feed">
+      <a href="/rss.xml" target="_blank" rel="noopener" title="RSS 订阅" aria-label="RSS feed">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 11a9 9 0 0 1 9 9" />
           <path d="M4 4a16 16 0 0 1 16 16" />

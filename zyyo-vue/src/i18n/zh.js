@@ -38,19 +38,23 @@ export default {
     modelLoading: '正在加载模型…',
     modelUnavailable: '模型加载失败',
     nowPlaying: 'Now Playing',
-    notPlaying: 'Not playing — choose a song below',
+    notPlaying: '还没开始播放 · 点一下打开播放器',
     nowLabel: '现在',
     consoleTitle: '~/Leo',
     consolePairs: [
       { cmd: 'whoami', out: 'Leo — 一个安静造工具的人' },
-      { cmd: 'ls ./blog', out: '28 篇文章 · 自 2020' },
+      { cmd: 'ls ./blog', out: '自 2022 年起' },
       { cmd: 'cat motto.txt', out: '我们终会再见的。' },
       { cmd: 'make today smoother', out: '✓ 小工具已部署。去跑个步。' },
     ],
+    /* console 里 `ls ./blog` 的动态输出：文章数取接口 total，起始年份固定 2022 */
+    consoleBlogOut: '{n} 篇文章 · 自 2022',
     mapTitle: 'Map · 辽宁大学（蒲河校区）',
     mapName: '辽宁大学（蒲河校区）',
     mapAddr: '辽宁省沈阳市沈北新区 · 道义南大街 58 号',
-    mapOpen: '打开大图 ↗',
+    mapOpen: '打开大地图 ↗',
+    mapLazy: '点击载入地图',
+    mapLazyHint: '点开才加载，省一点流量',
     quote: '冬天会周而复始 该相逢的人会再相逢 所以我们不必总惦记遗憾 而是要学会期待',
     quoteFrom: '— Broken thoughts',
     photosLabel: 'Photos',
@@ -66,7 +70,7 @@ export default {
     title: 'About Leo',
     sub: '慢慢写，慢慢生活。',
     intro:
-      '我是 符，英文名叫Leo，一个可安静可发疯的绿老头【INFJ】。2023 年毕业，在工作的第一年开始写博客，希望在互联网中留下属于自己的些许痕迹——喜欢音乐，游戏，会不定时的参加漫展，扮演自己喜欢、向往的角色。爱好写作，习惯记录生活里的碎屑，小说《赋命之枷》正在更新...',
+      '我是 符，英文名叫Leo，一个可安静可发疯的绿老头【INFJ】。2023 年毕业，从大学时就开始写博客，希望在互联网中留下属于自己的些许痕迹——喜欢音乐，游戏，会不定时的参加漫展，扮演自己喜欢、向往的角色。爱好写作，习惯记录生活里的碎屑，小说《赋命之枷》正在更新...',
     contacts: [
       { type: 'link', label: 'GitHub', value: 'Xiao622', href: 'https://github.com/Xiao622/' },
       { type: 'mailto', label: 'Email', value: '2468132707@qq.com' },
@@ -93,8 +97,8 @@ export default {
     ],
     statsTitle: '一点数据',
     stats: [
-      { label: '文章', value: '31' },
-      { label: '写作', value: '6 年' },
+      { label: '文章', value: '16' },
+      { label: '写作', value: '4 年' },
       { label: '身高', value: '182cm' },
       { label: '坐标', value: '沈阳' },
     ],
@@ -103,12 +107,12 @@ export default {
       '博客自 2022 年首次成立，经历了域名的更换和后台的完善：fuxiaotian19.online → https://fuxiaotian.tech/ 。这与我自己的经济状况有关，续费域名和服务器真的好贵...每次的更换也都会优化UI的布局，添加些更加符合自己当下的想法的内容。目前，我希望将这个博客打造成生活记录类型的个人博客。',
     history: [
       {
-        year: '2020',
+        year: '2022',
         title: '开始写博客',
         text: '在辽宁邮电规划数据院工作期间，养成了整理博客的习惯，将自己的所遇所闻所感写到CSDN上。但随着AI的成长和普及，对CSDN的使用率不再频繁。',
       },
       {
-        year: '2022',
+        year: '2023',
         title: '探究前端',
         text: '前后端相比，后端显得过于枯燥，所以花费了很长一段时间去学习前端特效。',
       },
@@ -224,6 +228,12 @@ export default {
   },
 
   /* ---------- Blog ---------- */
+  notFound: {
+    title: '这个地址上什么都没有',
+    sub: '可能是拼错了，也可能这一页早就搬走了。',
+    home: '回首页',
+    blog: '去看看博客',
+  },
   blog: {
     searchPlaceholder: '搜索标题…',
     newPost: '＋ 新建文章',
@@ -257,6 +267,14 @@ export default {
     publishFailed: '发布失败，请重试',
     uploadFailed: '图片上传失败',
     pastingImage: '正在上传图片…',
+    insertImage: '＋ 图片',
+    insertImageHint: '插入图片（也可以直接拖进正文，或 Ctrl+V 粘贴截图）',
+    imgWidth: '图片宽度',
+    imgAlignLeft: '左',
+    imgAlignCenter: '居中',
+    imgAlignRight: '右',
+    imgReplace: '替换',
+    imgDelete: '删除',
     editMode: '修改模式',
     hasUnsaved: ' · 有未保存修改',
   },
@@ -388,6 +406,27 @@ export default {
     uploadFailed: '上传失败',
     playing: 'PLAYING',
     ep: 'EP',
+    /* 唱片机页面 */
+    kicker: '音乐 · 唱片机',
+    tagline: '感受音乐的温度，现代与复古的碰撞。',
+    metaTracks: '{n} TRACKS',
+    metaRpm: '33⅓ RPM',
+    metaMaster: 'STEREO MASTER',
+    vinylSeries: 'LEO TAPES · SIDE A',
+    statusStandby: 'STANDBY',
+    statusNowSpinning: 'NOW SPINNING',
+    statusPaused: 'PAUSED',
+    panelSide: 'A 面 · {n}',
+    chipLoop: '循环',
+    chipMute: '静音',
+    listTitle: '曲目 · A 面',
+    listCount: '{n} 首',
+    keysHint: '空格 播放 · ← → 快进 · ↑ ↓ 音量 · M 静音',
+    volumeLabel: '音量',
+    seekAria: '播放进度',
+    vinylAria: '拖动唱片以快进',
+    enTitleLabel: '英文名',
+    enTitlePlaceholder: '可选，如 SWAY TO MY BEAT',
     /* 播放器抽屉 */
     nowPlaying: 'Now Playing',
     paused: 'Paused',
@@ -482,3 +521,4 @@ export default {
     clear: '清除格式',
   },
 }
+

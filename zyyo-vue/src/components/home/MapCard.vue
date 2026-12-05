@@ -1,22 +1,26 @@
 <script setup>
-import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
+import { ref, onUnmounted, watch, computed, nextTick } from 'vue'
 import { useTheme } from '@/composables/useTheme'
 import { t, locale } from '@/i18n'
 
 /**
  * 地图卡：展示「辽宁省沈阳市沈北新区 · 辽宁大学（蒲河校区）」。
- * Leaflet + 高德矢量瓦片（无 key），红色标记 + 弹窗，支持缩放拖动。
- * Leaflet 动态加载，避免拖慢首页首屏。深色主题下轻微压暗地图。
- * 标题 / 地址 / 弹窗名称随语言切换。
+ * Leaflet + 高德矢量瓦片（无 key），红色标记，支持缩放拖动。
+ * 地图内不再挂弹窗（会压住缩放按钮和小屏下的标题），地名交给卡片头部；
+ * 版权信息从地图角落挪到卡片脚注，避免和控件挤在一起。
+ * Leaflet 不随首屏加载：点击占位格子后才引入依赖并请求瓦片。
+ * 深色主题下轻微压暗地图。
  */
 const LON = 123.38671
 const LAT = 41.926588
 const mapName = computed(() => t('home.mapName'))
+const attribution = computed(() => (locale.value === 'en' ? 'Leaflet · © AMap' : 'Leaflet · © 高德地图'))
 
 const { theme } = useTheme()
 const isDark = computed(() => theme.value === 'dark')
 
 const mapEl = ref(null)
+const active = ref(false)
 let map = null
 let marker = null
 
@@ -52,15 +56,19 @@ async function initMap() {
     zoom: 15,
     scrollWheelZoom: false, // 避免与页面滚动冲突
     zoomControl: true,
+    attributionControl: false, // 版权信息放到卡片脚注
   })
   buildLayer(L).addTo(map)
-  marker = L.marker([LAT, LON], { icon: buildPin(L) }).addTo(map).bindPopup(mapName.value)
-  marker.openPopup()
+  marker = L.marker([LAT, LON], { icon: buildPin(L) }).addTo(map)
 }
 
-onMounted(() => {
+/* 点击占位后才真正载入地图（Leaflet + 瓦片约 150KB） */
+async function loadMap() {
+  if (active.value) return
+  active.value = true
+  await nextTick()
   initMap()
-})
+}
 
 onUnmounted(() => {
   if (map) {
@@ -72,11 +80,6 @@ onUnmounted(() => {
 /* 主题变化时重绘瓦片，让深色滤镜即时生效（Leaflet 容器不变） */
 watch(isDark, () => {
   if (map) map.invalidateSize()
-})
-
-/* 语言切换时更新弹窗名称 */
-watch(mapName, (name) => {
-  if (marker) marker.setPopupContent(name)
 })
 </script>
 
@@ -90,10 +93,22 @@ watch(mapName, (name) => {
       <span class="mapcard__title">{{ t('home.mapTitle') }}</span>
     </div>
 
-    <div ref="mapEl" class="mapcard__frame" />
+    <div ref="mapEl" class="mapcard__frame">
+      <button v-if="!active" type="button" class="mapcard__lazy" @click="loadMap">
+        <svg viewBox="0 0 24 24" width="20" height="22" fill="none" aria-hidden="true">
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" fill="#e5484d" fill-opacity="0.9" />
+          <circle cx="12" cy="10" r="3" fill="#fff" />
+        </svg>
+        <span class="mapcard__lazy-text">{{ t('home.mapLazy') }}</span>
+        <span class="mapcard__lazy-hint">{{ t('home.mapLazyHint') }}</span>
+      </button>
+    </div>
 
     <div class="mapcard__foot">
-      <span class="mapcard__addr">{{ t('home.mapAddr') }}</span>
+      <div class="mapcard__meta">
+        <span class="mapcard__addr">{{ t('home.mapAddr') }}</span>
+        <span class="mapcard__attr">{{ attribution }}</span>
+      </div>
       <a
         class="mapcard__link"
         :href="'https://uri.amap.com/marker?position=' + LON + ',' + LAT + '&name=' + encodeURIComponent(mapName) + '&callnative=0'"
@@ -126,11 +141,45 @@ watch(mapName, (name) => {
 
 .mapcard__frame {
   flex: 1;
+  position: relative;
   width: 100%;
   min-height: 0;
   border-radius: 0.55rem;
   overflow: hidden;
   background: var(--card-border);
+}
+
+/* 未加载时的占位格子：一点地图纸的感觉，不抢眼 */
+.mapcard__lazy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  cursor: pointer;
+  color: var(--muted);
+  font: inherit;
+  background-color: var(--card-bg);
+  background-image:
+    linear-gradient(var(--card-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--card-border) 1px, transparent 1px);
+  background-size: 26px 26px;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+.mapcard__lazy:hover {
+  color: var(--text);
+  background-color: var(--card-border);
+}
+.mapcard__lazy-text {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+}
+.mapcard__lazy-hint {
+  font-size: 0.66rem;
+  color: var(--faint);
 }
 
 /* 深色主题下轻微压暗地图，避免过亮抢眼 */
@@ -140,10 +189,17 @@ watch(mapName, (name) => {
 
 .mapcard__foot {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.05rem 0.2rem 0;
+}
+
+.mapcard__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .mapcard__addr {
@@ -152,6 +208,14 @@ watch(mapName, (name) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mapcard__attr {
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  opacity: 0.85;
 }
 
 .mapcard__link {
@@ -169,13 +233,6 @@ watch(mapName, (name) => {
   width: 100%;
   height: 100%;
   font-family: inherit;
-}
-.mapcard__frame .leaflet-popup-content-wrapper {
-  border-radius: 0.5rem;
-}
-.mapcard__frame .leaflet-popup-content {
-  margin: 0.55rem 0.75rem;
-  font-size: 0.8rem;
 }
 .map-pin {
   background: none;
