@@ -5,7 +5,7 @@ import { t } from '@/i18n'
  * 页脚：固定文案（跟随语言）+ RSS / GitHub / Email 快捷入口。
  */
 const links = {
-  rss: '#',
+  rss: '/rss.xml',
   github: 'https://github.com/Xiao622',
   email: 'mailto:2468132707@qq.com',
 }
@@ -16,7 +16,7 @@ const links = {
     <div class="container footer__inner">
       <p class="footer__text">
         <RouterLink to="/" class="footer__name serif">Leo</RouterLink>
-        · {{ t('footer.text') }}
+        {{ t('footer.text') }}
       </p>
 
       <div class="footer__links">

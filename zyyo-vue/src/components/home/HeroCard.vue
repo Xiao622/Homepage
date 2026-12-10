@@ -6,9 +6,9 @@ import { t } from '@/i18n'
 </script>
 
 <template>
-  <section class="hero card" aria-label="About me">
+  <section class="hero card" :aria-label="t('home.heroAria')">
     <div class="hero__main">
-      <p class="hero__hi serif">{{ t('home.heroHi') }} <em>Leo.</em></p>
+      <h1 class="hero__hi serif">{{ t('home.heroHi') }} <em>Leo.</em></h1>
       <p class="hero__intro">
         {{ t('home.heroIntro') }}
       </p>

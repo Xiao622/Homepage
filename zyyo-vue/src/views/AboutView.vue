@@ -111,7 +111,7 @@ async function copyEmail(v) {
         </section>
 
         <!-- 一点数据 -->
-        <section id="stats" class="about-sec">
+        <section id="stats" v-reveal class="about-sec">
           <h2 class="about-h2 serif">{{ about.statsTitle }}</h2>
           <div class="stats-grid">
             <div v-for="(s, i) in stats" :key="s.label + i" class="stat card card-pad">
@@ -122,7 +122,7 @@ async function copyEmail(v) {
         </section>
 
         <!-- 博客历史 -->
-        <section id="history" class="about-sec">
+        <section id="history" v-reveal class="about-sec">
           <h2 class="about-h2 serif">{{ about.historyTitle }}</h2>
           <p class="about-desc">{{ about.historyDesc }}</p>
           <div class="history">
@@ -141,7 +141,7 @@ async function copyEmail(v) {
         </section>
 
         <!-- 技术栈 -->
-        <section id="skills" class="about-sec">
+        <section id="skills" v-reveal class="about-sec">
           <h2 class="about-h2 serif">{{ about.skillsTitle }}</h2>
           <p class="about-desc">{{ about.skillsDesc }}</p>
           <div class="skills-list card">

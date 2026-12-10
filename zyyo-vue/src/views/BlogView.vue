@@ -138,7 +138,7 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
 
     <div class="blog-layout">
       <!-- 文章列表 -->
-      <div class="blog-main">
+      <div v-reveal class="blog-main">
         <div v-if="loading" class="skeleton-list">
           <div v-for="i in 6" :key="i" class="skeleton skeleton--row" />
         </div>
@@ -203,7 +203,7 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
       </div>
 
       <!-- 标签云侧栏 -->
-      <aside class="blog-side">
+      <aside v-reveal="80" class="blog-side">
         <div class="card card-pad">
           <h3 class="side-title serif">{{ t('blog.tags') }}</h3>
           <div class="tag-cloud">

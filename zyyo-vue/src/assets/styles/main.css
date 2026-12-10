@@ -67,10 +67,10 @@
 
   --bg: #0b0b0d;
   --bg-soft: #101013;
-  --bg-overlay: rgba(11, 11, 13, 0.5); /* 背景图遮罩（暗色） */
+  --bg-overlay: rgba(11, 11, 13, 0.7); /* 背景图遮罩（暗色）：压住插画亮度，保证正文对比度 */
   --text: #f5f5f5;
-  --muted: rgba(245, 245, 245, 0.62);
-  --faint: rgba(245, 245, 245, 0.4);
+  --muted: rgba(245, 245, 245, 0.8);
+  --faint: rgba(245, 245, 245, 0.64);
 
   --accent: #ff8282;
   --accent-soft: rgba(255, 130, 130, 0.16);
@@ -104,9 +104,6 @@ body {
   font-size: 16px;
   line-height: 1.65;
   color: var(--text);
-  background:
-    linear-gradient(var(--bg-overlay), var(--bg-overlay)),
-    url('/background.jpeg') center / cover no-repeat fixed;
   background-color: var(--bg);
   transition: background-color 0.4s ease, color 0.4s ease;
   -webkit-font-smoothing: antialiased;
@@ -230,6 +227,7 @@ button { font-family: inherit; cursor: pointer; }
   font-size: 0.75rem;
   line-height: 1.5;
   border: 1px solid var(--card-border);
+  background: transparent;
   color: var(--muted);
   white-space: nowrap;
   transition: border-color 0.2s ease, color 0.2s ease;
@@ -316,4 +314,57 @@ a.tag:hover {
     transition-duration: 0.01ms !important;
   }
   html { scroll-behavior: auto; }
+}
+
+/* ---------- 相册：缩略图 → 大图的共享元素过渡 ---------- */
+::view-transition-group(photo-morph) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.22, 0.82, 0.24, 1);
+}
+::view-transition-old(photo-morph),
+::view-transition-new(photo-morph) {
+  animation-duration: 340ms;
+}
+
+/* ---------- 背景层：独立 fixed 元素，只动 transform 做极慢呼吸 ----------
+   顺便解决 background-attachment: fixed 在 iOS 上失效/卡顿的问题。 */
+.site-bg {
+  position: fixed;
+  inset: -4%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--bg-overlay), var(--bg-overlay)),
+    url('/background.jpeg') center / cover no-repeat;
+  transform-origin: 50% 42%;
+  animation: bg-breathe 64s ease-in-out infinite alternate;
+}
+
+@keyframes bg-breathe {
+  from { transform: scale(1); }
+  to   { transform: scale(1.035); }
+}
+
+/* ---------- 滚动进入 ---------- */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s cubic-bezier(0.22, 0.82, 0.24, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-bg { animation: none; }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

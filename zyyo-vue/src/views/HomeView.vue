@@ -64,7 +64,7 @@ onMounted(async () => {
     <TagMarquee />
 
     <!-- 最新文章 -->
-    <section class="section-title">
+    <section v-reveal class="section-title">
       <h2>{{ t('home.blogSection') }}</h2>
       <RouterLink to="/blog" class="more">{{ t('home.viewAll') }}</RouterLink>
     </section>
@@ -73,15 +73,15 @@ onMounted(async () => {
       <div v-for="i in 3" :key="i" class="skeleton skeleton--row" />
     </div>
 
-    <div v-else class="post-list">
-      <RouterLink v-for="post in latestPosts" :key="post.id" to="/blog" class="post-row">
+    <div v-else v-reveal="60" class="post-list">
+      <RouterLink v-for="post in latestPosts" :key="post.id" :to="`/blog/${post.slug}`" class="post-row">
         <span class="post-row__date mono">{{ post.date }}</span>
         <span class="post-row__title">{{ post.title }}</span>
       </RouterLink>
     </div>
 
     <!-- 最新随记 -->
-    <section class="section-title">
+    <section v-reveal class="section-title">
       <h2>{{ t('home.notesSection') }}</h2>
       <RouterLink to="/notes" class="more">{{ t('home.viewAll') }}</RouterLink>
     </section>
@@ -90,7 +90,7 @@ onMounted(async () => {
       <div v-for="i in 3" :key="i" class="skeleton skeleton--row" />
     </div>
 
-    <div v-else class="note-list">
+    <div v-else v-reveal="60" class="note-list">
       <article v-for="note in latestNotes" :key="note.id" class="note-row">
         <span class="note-row__date mono">{{ note.date }}</span>
         <p class="note-row__text">{{ note.text }}</p>

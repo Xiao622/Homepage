@@ -228,7 +228,7 @@ const hasDraft = () => Object.keys(drafts).length > 0
       <div v-for="i in 6" :key="i" class="skeleton skeleton--row" />
     </div>
 
-    <div v-else class="timeline">
+    <div v-else v-reveal class="timeline">
       <article
         v-for="note in notes"
         :key="note.id"

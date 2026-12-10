@@ -48,6 +48,44 @@ function getAudio() {
   return audioEl
 }
 
+/* ---------- 音频图：给 Music 页的实时频谱用 ---------- */
+
+let audioCtx = null
+let analyserNode = null
+
+/**
+ * 建立 AudioContext + AnalyserNode。
+ * 必须在用户手势里调用：自动播放策略下，挂起的 Context 会把声音吞掉。
+ */
+function ensureAudioGraph() {
+  if (analyserNode) {
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
+    return analyserNode
+  }
+  const Ctx = window.AudioContext || window.webkitAudioContext
+  if (!Ctx) return null
+  try {
+    const audio = getAudio()
+    audioCtx = new Ctx()
+    const source = audioCtx.createMediaElementSource(audio)
+    analyserNode = audioCtx.createAnalyser()
+    analyserNode.fftSize = 1024
+    analyserNode.smoothingTimeConstant = 0.72
+    source.connect(analyserNode)
+    analyserNode.connect(audioCtx.destination)
+  } catch {
+    audioCtx = null
+    analyserNode = null
+    return null
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
+  return analyserNode
+}
+
+function getAnalyser() {
+  return analyserNode
+}
+
 /** 音量 / 静音同步到真实音频 */
 watch([volume, muted], ([v, m]) => {
   if (audioEl) {
@@ -217,5 +255,7 @@ export function useMusicPlayer() {
     prev,
     close,
     toggleDrawer,
+    ensureAudioGraph,
+    getAnalyser,
   }
 }

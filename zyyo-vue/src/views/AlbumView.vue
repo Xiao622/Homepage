@@ -6,6 +6,7 @@ import { useEditMode } from '@/composables/useEditMode'
 import PhotoLightbox from '@/components/photos/PhotoLightbox.vue'
 import { t } from '@/i18n'
 import { photoThumb } from '@/utils/photoThumb'
+import { morphPhoto } from '@/utils/photoMorph'
 
 /**
  * 相册详情页（/photos/:category）：该相册内的照片网格。
@@ -27,11 +28,28 @@ const month = ref('')
 /* ---------- 大图弹窗 ---------- */
 const lightboxIndex = ref(-1)
 
-function openLightbox(i) {
-  lightboxIndex.value = i
+function openLightbox(i, event) {
+  const thumb = event?.currentTarget?.querySelector?.('img') || null
+  morphPhoto(
+    thumb,
+    () => {
+      lightboxIndex.value = i
+      return nextTick()
+    },
+    () => document.querySelector('.lb-img'),
+  )
 }
 function closeLightbox() {
-  lightboxIndex.value = -1
+  const id = photos.value[lightboxIndex.value]?.id
+  const full = document.querySelector('.lb-img')
+  morphPhoto(
+    full,
+    () => {
+      lightboxIndex.value = -1
+      return nextTick()
+    },
+    () => (id == null ? null : document.querySelector(`[data-photo-id="${id}"]`)),
+  )
 }
 async function onLightboxUploaded() {
   // 上传成功：刷新列表，新照片位于列表头部（id 倒序），弹窗跳到第一张
@@ -322,10 +340,11 @@ onBeforeUnmount(() => closeLightbox())
         class="photo card"
         :style="{ '--img-broken': JSON.stringify(t('photos.imgBroken')) }"
       >
-        <div class="photo__imgwrap" @click="openLightbox(i)">
+        <div class="photo__imgwrap" @click="openLightbox(i, $event)">
           <img
             :src="photoThumb(p.url)"
             :data-full="p.url"
+            :data-photo-id="p.id"
             :alt="p.caption || p.category"
             loading="lazy"
             @error="onImgError"

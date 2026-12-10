@@ -5,6 +5,7 @@ import { useEditMode } from '@/composables/useEditMode'
 import PhotoLightbox from '@/components/photos/PhotoLightbox.vue'
 import { t } from '@/i18n'
 import { photoThumb } from '@/utils/photoThumb'
+import { morphPhoto } from '@/utils/photoMorph'
 
 /**
  * 照片档案页：取消相册入口，所有照片按「主题（category）」分段平铺。
@@ -73,13 +74,30 @@ const lightboxPhotos = computed(
   () => groups.value.find((g) => g.name === activeTheme.value)?.items || [],
 )
 
-function openLightbox(group, i) {
-  activeTheme.value = group.name
-  lightboxIndex.value = i
+function openLightbox(group, i, event) {
+  const thumb = event?.currentTarget?.querySelector?.('img') || null
+  morphPhoto(
+    thumb,
+    () => {
+      activeTheme.value = group.name
+      lightboxIndex.value = i
+      return nextTick()
+    },
+    () => document.querySelector('.lb-img'),
+  )
 }
 function closeLightbox() {
-  lightboxIndex.value = -1
-  activeTheme.value = ''
+  const id = lightboxPhotos.value[lightboxIndex.value]?.id
+  const full = document.querySelector('.lb-img')
+  morphPhoto(
+    full,
+    () => {
+      lightboxIndex.value = -1
+      activeTheme.value = ''
+      return nextTick()
+    },
+    () => (id == null ? null : document.querySelector(`[data-photo-id="${id}"]`)),
+  )
 }
 
 /* ---------- 上传面板 ---------- */
@@ -338,6 +356,7 @@ onBeforeUnmount(() => closeLightbox())
       <section
         v-for="(g, gi) in groups"
         :key="g.name"
+        v-reveal="Math.min(gi, 3) * 70"
         class="theme"
         :class="{ 'theme--first': gi === 0 }"
       >
@@ -364,11 +383,12 @@ onBeforeUnmount(() => closeLightbox())
                 type="button"
                 class="shot__open"
                 :aria-label="t('photos.viewPhoto', { title: p.caption || g.name })"
-                @click="openLightbox(g, i)"
+                @click="openLightbox(g, i, $event)"
               >
                 <img
                   :src="photoThumb(p.url)"
                   :data-full="p.url"
+                  :data-photo-id="p.id"
                   :alt="p.caption || g.name"
                   loading="lazy"
                   decoding="async"

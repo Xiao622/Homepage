@@ -25,12 +25,13 @@ export default {
 
   /* ---------- Footer ---------- */
   footer: {
-    text: '© 2026 Leo · Built with Vue 3 + Vite',
+    text: '© 2026 · Built with Vue 3 + Vite',
   },
 
   /* ---------- Home ---------- */
   home: {
     heroHi: "Hi, I'm",
+    heroAria: 'About me',
     heroIntro:
       "I started learning to code in 2022, and this site is a little corner I've been building ever since. It's where I keep notes on code and design, share bits of my everyday life—novels, games, music—and tinker with small tools that make ordinary days go a little more smoothly. I hope these scattered notes can be useful. It's nice to meet you here—feel free to look around, and I hope your day treats you kindly.",
     aboutLink: 'About',

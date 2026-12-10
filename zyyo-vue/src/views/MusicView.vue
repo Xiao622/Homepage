@@ -12,7 +12,7 @@ import { t } from '@/i18n'
  *  - 控制台：曲目铭牌 / 工具 chips / 波形 / 进度轨 / 走带 / 音量 / A 面曲目表 / 快捷键
  *  - 编辑模式：上传曲目（音频 + 封面 + 歌名 + 英文名 + 演唱者）、删除曲目
  */
-const { tracks, currentIndex, playing, progress, volume, muted, repeat, select, togglePlay, seek, seekBy, next, prev } =
+const { tracks, currentIndex, playing, progress, volume, muted, repeat, select, togglePlay, seek, seekBy, next, prev, ensureAudioGraph, getAnalyser } =
   useMusicPlayer()
 const { isEditMode } = useEditMode()
 
@@ -90,9 +90,15 @@ function fmtTime(sec) {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+/** 在用户手势里建音频图：频谱需要 AnalyserNode，晚建会被自动播放策略挂起 */
+function primeAudioGraph() {
+  if (displayTrack.value?.url) ensureAudioGraph()
+}
+
 /** 主播放键：未选曲时从第一首开始 */
 function toggleMain() {
   if (!displayTrack.value) return
+  primeAudioGraph()
   if (!isLive.value) {
     select(displayIndex.value)
     return
@@ -101,6 +107,7 @@ function toggleMain() {
 }
 
 function onRowClick(i) {
+  primeAudioGraph()
   if (isLive.value && currentIndex.value === i) togglePlay()
   else select(i)
 }
@@ -140,6 +147,7 @@ const vinylStyle = computed(() => ({
 
 function onVinylDown(e) {
   if (!displayTrack.value) return
+  primeAudioGraph()
   dragStartedPlay = !isLive.value
   if (!isLive.value) select(displayIndex.value)
   vinylDragging.value = true
@@ -215,6 +223,8 @@ function onRailHover(e) {
 /* ===================== 波形画布 ===================== */
 
 const waveRef = ref(null)
+/** synth = 设计好的静态曲线；spectrum = 正在跑真实频谱 */
+const waveMode = ref('synth')
 let waveCtx = null
 let waveW = 0
 let waveH = 0
@@ -263,7 +273,77 @@ function resizeWave() {
   if (key !== waveBarsKey) {
     buildBars(count, seed)
     waveBarsKey = key
+    // 柱数变了，旧的频谱快照不再对齐
+    frozenBars = null
+    specPrev = []
   }
+}
+
+/* ---------- 真实频谱 ---------- */
+
+let specData = null
+/** 逐条下落惯性：上升即时、回落有缓动 */
+let specPrev = []
+/** 全局增益：按 90 分位定标，避免整条波形贴地或全部顶格 */
+let specGain = 1
+/** 暂停时冻结最后一帧频谱，避免画面跳回设计曲线 */
+let frozenBars = null
+
+/**
+ * 读一次频域数据，映射成与柱子等宽的高度数组。
+ * 低频能量远大于高频：先做对数分箱 + 按位置补偿，
+ * 再用 90 分位做全局定标，让响的部分顶格、轻的部分仍有层次。
+ */
+function readSpectrum() {
+  const analyser = getAnalyser()
+  if (!analyser || !waveBars.length) return null
+
+  const count = waveBars.length
+  if (!specData || specData.length !== analyser.frequencyBinCount) {
+    specData = new Uint8Array(analyser.frequencyBinCount)
+  }
+  if (specPrev.length !== count) specPrev = new Array(count).fill(0)
+  analyser.getByteFrequencyData(specData)
+
+  const bins = specData.length
+  const topBin = Math.max(8, Math.floor(bins * 0.5)) // 高频尾巴基本是空的，砍掉
+  const raw = new Array(count)
+  const sample = []
+  let peakAll = 0
+
+  for (let i = 0; i < count; i += 1) {
+    // 对数分箱：低频分到更多柱子，符合听感
+    const from = Math.floor(Math.pow(i / count, 2) * topBin)
+    const to = Math.max(from + 1, Math.floor(Math.pow((i + 1) / count, 2) * topBin))
+    let peak = 0
+    for (let k = from; k < to && k < bins; k += 1) {
+      if (specData[k] > peak) peak = specData[k]
+    }
+    const tilt = 1 + 1.3 * (i / count)
+    let amp = Math.pow(Math.min(1, (peak / 255) * tilt), 0.8)
+    amp = Math.max(amp, specPrev[i] * 0.72) // 下落惯性
+    if (!Number.isFinite(amp)) amp = 0
+    specPrev[i] = amp
+    raw[i] = amp
+    if (i % 3 === 0) sample.push(amp)
+  }
+
+  // 用 90 分位定标：只有最响的那批能顶到满格
+  sample.sort((a, b) => a - b)
+  const p90 = sample[Math.floor(sample.length * 0.9)] || 0
+  const want = Math.min(3.4, 0.9 / Math.max(p90, 0.06))
+  specGain += (want - specGain) * 0.08
+
+  const out = new Array(count)
+  for (let i = 0; i < count; i += 1) {
+    out[i] = Math.max(0.05, Math.min(1, Math.pow(raw[i] * specGain, 0.85)))
+    if (out[i] > peakAll) peakAll = out[i]
+  }
+
+  frozenBars = out
+  // 真有声音时才宣称自己在跑频谱
+  if (peakAll > 0.12 && waveMode.value !== 'spectrum') waveMode.value = 'spectrum'
+  return out
 }
 
 function drawWave(pct, ts) {
@@ -282,11 +362,16 @@ function drawWave(pct, ts) {
   const live = isSpinning.value
   const pulseBase = ts || 0
 
-  for (let i = 0; i < waveBars.length; i += 1) {
+  // 播放中优先用真实频谱；没有音频图 / 暂停时退回静态曲线与上一帧快照
+  const spectrum = live ? readSpectrum() : null
+  const bars = spectrum || frozenBars || waveBars
+  const modulate = !spectrum && !frozenBars && live
+
+  for (let i = 0; i < bars.length; i += 1) {
     const x = i * step
     if (x > waveW) break
-    const pulse = live ? 0.88 + 0.12 * Math.sin(pulseBase / 320 + i * 0.55) : 1
-    const h = Math.max(3, waveBars[i] * (waveH - 6) * pulse)
+    const pulse = modulate ? 0.88 + 0.12 * Math.sin(pulseBase / 320 + i * 0.55) : 1
+    const h = Math.max(3, (bars[i] || 0) * (waveH - 6) * pulse)
     ctx.globalAlpha = x < playedX ? 0.92 : 0.26
     ctx.fillStyle = x < playedX ? accent : ink
     ctx.fillRect(x, mid - h / 2, barW, h)
@@ -501,6 +586,15 @@ function ensureWave() {
 }
 
 watch([displayTrack, () => localTracks.value.length], () => ensureWave())
+/* 换曲后频谱要重新起跳，别带着上一首的形状 */
+watch(
+  () => displayTrack.value?.id,
+  () => {
+    specPrev = []
+    frozenBars = null
+    waveMode.value = 'synth'
+  },
+)
 watch([() => playing.value, () => isLive.value], () => syncRaf())
 watch(progress, (v) => {
   if (!rafId) {
@@ -656,6 +750,7 @@ onBeforeUnmount(() => {
 
           <canvas
             ref="waveRef"
+            :data-wave="waveMode"
             class="panel-wave"
             :class="{ 'is-live': isSpinning }"
             aria-hidden="true"

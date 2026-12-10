@@ -226,6 +226,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             :key="current.id"
             :src="photoThumb(current.url)"
             :data-full="current.url"
+            :data-lb-id="current.id"
             :alt="current.caption || current.category"
             class="lb-img"
             @error="onThumbError"

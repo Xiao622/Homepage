@@ -1,26 +1,46 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterView } from 'vue-router'
 import TopBar from '@/components/layout/TopBar.vue'
 import SiteFooter from '@/components/layout/SiteFooter.vue'
 import MusicPlayer from '@/components/music/MusicPlayer.vue'
 
 /**
- * 首屏加载动画：深色遮罩 + “Leo” 大字 + 红色扫描线，
- * 动画播完一次后淡出。
+ * 首屏加载动画：深色遮罩 + “Leo” 大字 + 红色扫描线。
+ * 只在本次会话的第一次进入时播放一次，之后刷新/跳转不再遮挡内容。
  */
-const loading = ref(true)
+const SEEN_KEY = 'leo-loader-seen'
+
+function seenThisSession() {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+const loading = ref(!seenThisSession())
+let timer = null
 
 onMounted(() => {
-  const t = setTimeout(() => {
+  if (!loading.value) return
+  try {
+    sessionStorage.setItem(SEEN_KEY, '1')
+  } catch {
+    /* 隐私模式下 sessionStorage 不可用，忽略 */
+  }
+  timer = setTimeout(() => {
     loading.value = false
-  }, 1400)
-  // 组件卸载时清理
-  return () => clearTimeout(t)
+  }, 800)
 })
+
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
+  <!-- 背景层：呼吸动画只动 transform，不重绘背景图 -->
+  <div class="site-bg" aria-hidden="true" />
+
   <!-- 首屏 Loader -->
   <Transition name="loader-fade">
     <div v-if="loading" class="loader" aria-hidden="true">
@@ -106,7 +126,7 @@ onMounted(() => {
 }
 
 .loader-fade-leave-active {
-  transition: opacity 0.6s ease;
+  transition: opacity 0.4s ease;
 }
 .loader-fade-leave-to {
   opacity: 0;
