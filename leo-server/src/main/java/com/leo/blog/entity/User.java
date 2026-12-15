@@ -15,9 +15,9 @@ import java.time.LocalDateTime;
 @TableName("t_user")
 public class User {
 
-    /** 角色：普通用户 */
-    public static final String ROLE_USER = "USER";
-    /** 角色：管理员（可进入编辑模式） */
+    /** 角色：游客（只能浏览站点 + 在相册里评论） */
+    public static final String ROLE_TOURIST = "TOURIST";
+    /** 角色：管理员（可进入编辑模式，改站点数据） */
     public static final String ROLE_ADMIN = "ADMIN";
 
     @TableId(type = IdType.AUTO)
@@ -29,7 +29,7 @@ public class User {
     /** BCrypt 哈希后的密码 */
     private String passwordHash;
 
-    /** USER / ADMIN */
+    /** TOURIST / ADMIN */
     private String role;
 
     /** 1 正常 / 0 禁用 */

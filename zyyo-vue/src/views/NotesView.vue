@@ -1,27 +1,27 @@
 <script setup>
-import { ref, reactive, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { notesApi } from '@/api'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { blogApi, notesApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
 import { t } from '@/i18n'
 
 /**
- * 随记页：一句话式生活记录时间线。
- *  - 排序：By Time（最新在前）/ Random；搜索框对标题与正文做模糊查询（300ms 防抖）
- *  - 编辑模式（管理员登录后）：在当前页直接编辑每条随记的时间 / 标题 / 内容，
- *    可新建（＋ New note 插入顶部空卡片）与删除（卡片右上 ✕）；
- *    有修改时右下角浮动保存条，统一保存（新建 POST / 修改 PUT）后刷新列表。
+ * 随记页（/notes）：读过作品的卡片墙。
+ *  - 标题区沿用「Notes / 随想与日常」，搜索与按时间 / 随机保留
+ *  - 卡片：封面 + 连载状态 + 评分 / 篇幅 + 书名 + 介绍 + 标签
+ *  - 整张卡片可点，进入 /notes/:id 详情（同 Blog 的 stretched link）
+ *  - 编辑模式：右上角「记录一本」，卡片上编辑 / 删除
  */
 const { isEditMode } = useEditMode()
 
 const notes = ref([])
 const total = ref(0)
 const order = ref('time')
-const expanded = ref(new Set())
 const loading = ref(true)
 
 const keywordInput = ref('')
 const keyword = ref('')
 let searchTimer = null
+
 function onSearchInput() {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
@@ -30,162 +30,165 @@ function onSearchInput() {
   }, 300)
 }
 
-/* ---------- 编辑模式状态 ---------- */
-const drafts = reactive({})            // id -> { date, title, text }
-const deletingId = ref(null)
-const saving = ref(false)
-const saved = ref(false)
-const noteRefs = new Map()             // id -> { date, title, text } DOM refs
-
-function setNoteRef(field, id) {
-  return (el) => {
-    if (!el) return
-    let entry = noteRefs.get(id)
-    if (!entry) {
-      entry = { date: null, title: null, text: null }
-      noteRefs.set(id, entry)
-    }
-    entry[field] = el
+async function load() {
+  loading.value = true
+  try {
+    const data = await notesApi.getNotes({ order: order.value, keyword: keyword.value })
+    notes.value = data.list || []
+    total.value = typeof data.total === 'number' ? data.total : notes.value.length
+  } catch (e) {
+    console.error('Load notes failed:', e)
+  } finally {
+    loading.value = false
   }
 }
 
-/** 当前日期 yyyy.M.d（与种子格式一致，如 2026-9-30） */
+function switchOrder(v) {
+  if (order.value === v) return
+  order.value = v
+  load()
+}
+
+/* ---------- 展示helper ---------- */
+function fmtRating(r) {
+  const n = Number(r || 0)
+  return n > 0 ? n.toFixed(1) : ''
+}
+
+function tagList(n) {
+  return (n.tags || '')
+    .split(/[,，、]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+function titleOf(n) {
+  return n.title || (n.text || '').slice(0, 18)
+}
+
+/* ---------- 编辑弹窗 ---------- */
+const editor = ref(null)
+const saving = ref(false)
+const uploading = ref(false)
+const formError = ref('')
+
 function today() {
   const d = new Date()
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 }
 
-/** 回填所有 contenteditable（仅在 notes / 编辑模式切换时调用，避免覆盖用户输入） */
-function fillEditors() {
-  if (!isEditMode.value) return
-  for (const note of notes.value) {
-    const refs = noteRefs.get(note.id)
-    if (!refs) continue
-    if (refs.date) refs.date.textContent = note.date || ''
-    if (refs.title) refs.title.textContent = note.title || ''
-    if (refs.text) refs.text.textContent = note.text || ''
+function blank() {
+  return {
+    id: null, title: '', author: '', cover: '', tags: '', rating: '',
+    status: '', length: '', date: today(), text: '',
   }
 }
 
-/** 输入事件：记录草稿（与后端原值一致时视为未修改） */
-function markDraft(note, field) {
-  const refs = noteRefs.get(note.id)
-  if (!refs) return
-  const val = field === 'date' ? refs.date.textContent.trim()
-    : field === 'title' ? refs.title.textContent.trim()
-    : refs.text.textContent.trim()
-  const base = { date: note.date, title: note.title || '', text: note.text }
-  const cur = drafts[note.id] || { ...base }
-  cur[field] = val
-  if (cur.date === base.date && cur.title === base.title && cur.text === base.text) {
-    delete drafts[note.id]
-  } else {
-    drafts[note.id] = cur
-  }
+function openEditor(note) {
+  formError.value = ''
+  editor.value = note
+    ? {
+        id: note.id,
+        title: note.title || '',
+        author: note.author || '',
+        cover: note.cover || '',
+        tags: note.tags || '',
+        rating: Number(note.rating) > 0 ? String(note.rating) : '',
+        status: note.status || '',
+        length: note.length || '',
+        date: note.date || '',
+        text: note.text || '',
+      }
+    : blank()
 }
 
-/** 新建：在列表顶部插入一张空卡片（本地 temp id，保存时 POST） */
-async function addNote() {
-  const id = `temp-${Date.now()}`
-  notes.value.unshift({ id, date: today(), title: '', text: '', expandable: false, isNew: true })
-  // 新条目默认视为有内容待写，直接进草稿
-  drafts[id] = { date: today(), title: '', text: '' }
-  // 渲染后回填日期（内容由用户输入）
-  await nextTick()
-  const refs = noteRefs.get(id)
-  if (refs && refs.date) refs.date.textContent = today()
+function closeEditor() {
+  if (saving.value || uploading.value) return
+  editor.value = null
+  formError.value = ''
 }
 
-async function removeNote(note) {
-  if (!window.confirm(t('notes.deleteConfirm'))) return
-  deletingId.value = note.id
+async function onCoverPick(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  uploading.value = true
+  formError.value = ''
   try {
-    await notesApi.deleteNote(note.id)
-    notes.value = notes.value.filter((n) => n.id !== note.id)
-    delete drafts[note.id]
-  } catch (e) {
-    alert(e.message || t('notes.deleteFailed'))
+    const url = await blogApi.uploadImage(file)
+    editor.value.cover = url
+  } catch (err) {
+    formError.value = err.message || t('notes.saveFailed')
   } finally {
-    deletingId.value = null
+    uploading.value = false
+    e.target.value = ''
   }
 }
 
-/** 保存全部修改：temp 条目新建，已有条目更新；成功后刷新列表 */
-async function save() {
-  if (!Object.keys(drafts).length) return
+async function saveEditor() {
+  const f = editor.value
+  if (!f) return
+  formError.value = ''
+  if (!f.title.trim() || !f.date.trim() || !f.text.trim()) {
+    formError.value = t('notes.workRequired')
+    return
+  }
   saving.value = true
   try {
-    for (const [id, d] of Object.entries(drafts)) {
-      const payload = { date: d.date, title: d.title, text: d.text }
-      if (typeof id === 'string' && id.startsWith('temp-')) {
-        await notesApi.createNote(payload)
-      } else {
-        await notesApi.updateNote(id, payload)
-      }
+    const payload = {
+      date: f.date.trim(),
+      title: f.title.trim(),
+      text: f.text.trim(),
+      author: f.author.trim(),
+      cover: f.cover.trim(),
+      tags: f.tags.trim(),
+      status: f.status.trim(),
+      length: f.length.trim(),
+      rating: f.rating === '' ? 0 : Number(f.rating),
     }
-    Object.keys(drafts).forEach((k) => delete drafts[k])
+    if (f.id) await notesApi.updateNote(f.id, payload)
+    else await notesApi.createNote(payload)
+    editor.value = null
     await load()
-    saved.value = true
-    setTimeout(() => (saved.value = false), 2200)
   } catch (e) {
-    alert(e.message || t('notes.saveFailed'))
+    formError.value = e.message || t('notes.saveFailed')
   } finally {
     saving.value = false
   }
 }
 
-/* ---------- 数据加载 ---------- */
-async function load(o = order.value, kw = keyword.value) {
-  loading.value = true
+async function removeNote(note) {
+  if (!window.confirm(t('notes.deleteConfirm'))) return
   try {
-    const data = await notesApi.getNotes({ order: o, keyword: kw })
-    notes.value = data.list
-    total.value = data.total
-    noteRefs.clear()
+    await notesApi.deleteNote(note.id)
+    await load()
   } catch (e) {
-    console.error('Load notes failed:', e)
-  } finally {
-    loading.value = false
-    // 等列表真正渲染（skeleton 切换到 timeline / 编辑分支）后回填编辑内容
-    await nextTick()
-    fillEditors()
+    alert(e.message || t('notes.deleteFailed'))
   }
 }
 
-function switchOrder(o) {
-  if (order.value === o) return
-  order.value = o
-  expanded.value = new Set()
-  load(o)
+function onKeydown(e) {
+  if (e.key === 'Escape' && editor.value) closeEditor()
 }
 
-function toggleExpand(id) {
-  const next = new Set(expanded.value)
-  next.has(id) ? next.delete(id) : next.add(id)
-  expanded.value = next
-}
-
-/* 编辑模式进入/退出时回填 */
-watch(isEditMode, async (v) => {
-  if (v) {
-    await nextTick()
-    fillEditors()
-  }
+onMounted(() => {
+  document.addEventListener('keydown', onKeydown)
+  load()
+})
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  document.removeEventListener('keydown', onKeydown)
 })
 
-onMounted(() => load())
-onBeforeUnmount(() => clearTimeout(searchTimer))
-
-const hasDraft = () => Object.keys(drafts).length > 0
+const countLabel = computed(() => t('notes.sub', { n: total.value }))
 </script>
 
 <template>
-  <div class="container page">
+  <div class="container page notes-page">
     <header class="page-header">
-      <h1>Notes</h1>
-      <p class="sub">{{ t('notes.sub', { n: total }) }}</p>
-
-      <!-- 搜索框 + 新建按钮 -->
+      <div class="page-header__main">
+        <h1>Notes</h1>
+        <p class="sub">{{ countLabel }}</p>
+      </div>
       <div class="page-header__tools">
         <div class="search">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -202,147 +205,173 @@ const hasDraft = () => Object.keys(drafts).length > 0
             @input="onSearchInput"
           />
         </div>
-        <button v-if="isEditMode" class="btn btn--accent" @click="addNote">{{ t('notes.newNote') }}</button>
+        <button v-if="isEditMode" type="button" class="btn btn--accent" @click="openEditor(null)">
+          {{ t('notes.addWork') }}
+        </button>
       </div>
     </header>
 
-    <!-- 排序切换 -->
-    <div class="seg" role="tablist" :aria-label="t('notes.sortLabel')">
-      <button
-        class="seg__btn"
-        :class="{ 'seg__btn--active': order === 'time' }"
-        @click="switchOrder('time')"
-      >
-        {{ t('notes.byTime') }}
-      </button>
-      <button
-        class="seg__btn"
-        :class="{ 'seg__btn--active': order === 'random' }"
-        @click="switchOrder('random')"
-      >
-        {{ t('notes.random') }}
-      </button>
+    <div class="notes-bar">
+      <div class="seg" role="group" :aria-label="t('notes.sortLabel')">
+        <button
+          type="button"
+          class="seg__btn"
+          :class="{ 'seg__btn--active': order === 'time' }"
+          :aria-pressed="order === 'time'"
+          @click="switchOrder('time')"
+        >
+          {{ t('notes.byTime') }}
+        </button>
+        <button
+          type="button"
+          class="seg__btn"
+          :class="{ 'seg__btn--active': order === 'random' }"
+          :aria-pressed="order === 'random'"
+          @click="switchOrder('random')"
+        >
+          {{ t('notes.random') }}
+        </button>
+      </div>
     </div>
 
-    <div v-if="loading" class="skeleton-list">
-      <div v-for="i in 6" :key="i" class="skeleton skeleton--row" />
-    </div>
+    <p v-if="loading" class="notes-state muted">{{ t('notes.loadingWork') }}</p>
+    <p v-else-if="!notes.length" class="notes-state muted">
+      {{ keyword ? t('notes.emptyWithKeyword', { kw: keyword }) : t('notes.emptyWork') }}
+    </p>
 
-    <div v-else v-reveal class="timeline">
-      <article
-        v-for="note in notes"
-        :key="note.id"
-        class="timeline__item"
-        :class="{ 'timeline__item--expandable': note.expandable && !isEditMode }"
-      >
-        <div class="timeline__rail" aria-hidden="true">
-          <span class="timeline__dot" :class="{ 'timeline__dot--open': expanded.has(note.id) }" />
+    <div v-else class="works">
+      <article v-for="n in notes" :key="n.id" class="work card">
+        <div class="work__cover">
+          <img v-if="n.cover" :src="n.cover" :alt="titleOf(n)" loading="lazy" />
+          <span v-else class="work__cover-ph serif">{{ n.title ? n.title.slice(0, 1) : '“' }}</span>
+
+          <span v-if="fmtRating(n.rating)" class="work__score serif">{{ fmtRating(n.rating) }}</span>
+          <span v-if="n.status" class="work__badge mono">{{ n.status }}</span>
+          <div v-if="tagList(n).length" class="work__tags">
+            <span v-for="tg in tagList(n).slice(0, 3)" :key="tg" class="tag">{{ tg }}</span>
+          </div>
         </div>
 
-        <div class="timeline__body card card--hover card-pad">
-          <!-- 编辑模式：删除按钮 -->
-          <button
-            v-if="isEditMode"
-            class="timeline__del"
-            :title="t('notes.deleteTitle')"
-            :disabled="deletingId === note.id"
-            @click="removeNote(note)"
-          >
-            ✕
-          </button>
+        <div class="work__body">
+          <h2 v-if="n.title" class="work__title">
+            <RouterLink class="work__link" :to="`/notes/${n.id}`">{{ n.title }}</RouterLink>
+          </h2>
 
-          <!-- 时间（年月日） -->
-          <time v-if="!isEditMode" class="timeline__date mono">{{ note.date }}</time>
-          <div
-            v-else
-            :ref="setNoteRef('date', note.id)"
-            class="timeline__date mono editable"
-            contenteditable="true"
-            spellcheck="false"
-            @input="markDraft(note, 'date')"
-          />
-
-          <!-- 可选标题 -->
-          <h2 v-if="note.title && !isEditMode" class="timeline__title serif">{{ note.title }}</h2>
-          <div
-            v-else-if="isEditMode"
-            :ref="setNoteRef('title', note.id)"
-            class="timeline__title serif editable"
-            :class="{ 'timeline__title--empty': isEditMode }"
-            contenteditable="true"
-            spellcheck="false"
-            @input="markDraft(note, 'title')"
-          />
-
-          <!-- 正文 -->
-          <p
-            v-if="!isEditMode"
-            class="timeline__text"
-            :class="{ 'timeline__text--clamped': note.expandable && !expanded.has(note.id) }"
-          >
-            {{ note.text }}
+          <p class="work__text" :class="{ 'work__text--lead': !n.title }">
+            <RouterLink v-if="!n.title" class="work__link" :to="`/notes/${n.id}`">{{ n.text }}</RouterLink>
+            <template v-else>{{ n.text }}</template>
           </p>
-          <div
-            v-else
-            :ref="setNoteRef('text', note.id)"
-            class="timeline__text editable"
-            contenteditable="true"
-            spellcheck="false"
-            @input="markDraft(note, 'text')"
-          />
+        </div>
 
-          <button
-            v-if="note.expandable && !isEditMode"
-            class="timeline__more"
-            @click="toggleExpand(note.id)"
-          >
-            {{ expanded.has(note.id) ? t('notes.collapse') : t('notes.expand') }}
-            <svg
-              viewBox="0 0 24 24"
-              width="13"
-              height="13"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              :style="expanded.has(note.id) ? 'transform: rotate(180deg)' : ''"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+        <div v-if="isEditMode" class="work__actions">
+          <button type="button" class="work__action" :title="t('notes.editWork')" @click="openEditor(n)">
+            {{ t('notes.editWork') }}
           </button>
+          <button type="button" class="work__action" :title="t('notes.deleteTitle')" @click="removeNote(n)">✕</button>
         </div>
       </article>
-
-      <p v-if="!notes.length" class="empty">
-        {{ keyword ? t('notes.emptyWithKeyword', { kw: keyword }) : t('notes.empty') }}
-      </p>
     </div>
 
-    <!-- 编辑模式浮动保存条（有未保存修改时出现） -->
-    <Transition name="fade">
-      <div v-if="isEditMode && hasDraft()" class="edit-bar">
-        <span class="edit-bar__hint">
-          <span class="edit-bar__dot" /> {{ t('notes.editMode') }}
-          <template v-if="hasDraft()"> {{ t('notes.pendingCount', { n: Object.keys(drafts).length }) }}</template>
-        </span>
-        <button class="edit-bar__save" :disabled="saving" @click="save">
-          {{ saving ? t('notes.saving') : t('notes.save') }}
-        </button>
-        <span v-if="saved" class="edit-bar__saved">{{ t('notes.saved') }}</span>
+    <!-- 编辑弹窗 -->
+    <Teleport to="body">
+      <div v-if="editor" class="work-modal" @click.self="closeEditor">
+        <form class="work-form card" @submit.prevent="saveEditor">
+          <header class="work-form__head">
+            <h2 class="work-form__title serif">
+              {{ editor.id ? t('notes.editWork') : t('notes.addWork') }}
+            </h2>
+            <button type="button" class="work-form__close" :aria-label="t('notes.cancelWork')" @click="closeEditor">✕</button>
+          </header>
+
+          <p v-if="formError" class="work-form__error">{{ formError }}</p>
+
+          <div class="work-form__grid">
+            <label class="work-field work-field--wide">
+              <span>{{ t('notes.titleLabel') }}</span>
+              <input v-model="editor.title" type="text" maxlength="120" required />
+            </label>
+
+            <label class="work-field">
+              <span>{{ t('notes.authorLabel') }}</span>
+              <input v-model="editor.author" type="text" maxlength="60" />
+            </label>
+
+            <label class="work-field">
+              <span>{{ t('notes.statusLabel') }}</span>
+              <input v-model="editor.status" type="text" maxlength="10" list="work-status" placeholder="连载中 / 已完结" />
+            </label>
+
+            <label class="work-field">
+              <span>{{ t('notes.ratingLabel') }}</span>
+              <input v-model="editor.rating" type="number" min="0" max="10" step="0.1" placeholder="0–10" />
+            </label>
+
+            <label class="work-field">
+              <span>{{ t('notes.lengthLabel') }}</span>
+              <input v-model="editor.length" type="text" maxlength="20" placeholder="65 万字" />
+            </label>
+
+            <label class="work-field">
+              <span>{{ t('notes.dateLabel') }}</span>
+              <input v-model="editor.date" type="text" maxlength="20" required />
+            </label>
+
+            <label class="work-field">
+              <span>{{ t('notes.tagsLabel') }}</span>
+              <input v-model="editor.tags" type="text" maxlength="120" :placeholder="t('notes.tagsHint')" />
+            </label>
+
+            <div class="work-field work-field--wide">
+              <span>{{ t('notes.coverLabel') }}</span>
+              <div class="cover-row">
+                <span class="cover-thumb">
+                  <img v-if="editor.cover" :src="editor.cover" alt="" />
+                  <span v-else class="cover-thumb__ph serif">封</span>
+                </span>
+                <input v-model="editor.cover" type="text" placeholder="/uploads/blog/…" />
+                <label class="btn btn--ghost cover-upload">
+                  {{ uploading ? t('notes.uploading') : t('notes.uploadCover') }}
+                  <input type="file" accept="image/*" hidden @change="onCoverPick" />
+                </label>
+              </div>
+            </div>
+
+            <label class="work-field work-field--wide">
+              <span>{{ t('notes.textLabel') }}</span>
+              <textarea v-model="editor.text" rows="4" maxlength="500" required />
+            </label>
+          </div>
+
+          <datalist id="work-status">
+            <option value="连载中" />
+            <option value="已完结" />
+            <option value="已读完" />
+            <option value="在读" />
+            <option value="搁置" />
+          </datalist>
+
+          <footer class="work-form__foot">
+            <button type="button" class="btn btn--ghost" :disabled="saving" @click="closeEditor">
+              {{ t('notes.cancelWork') }}
+            </button>
+            <button type="submit" class="btn btn--accent" :disabled="saving || uploading">
+              {{ saving ? t('notes.saving') : t('notes.save') }}
+            </button>
+          </footer>
+        </form>
       </div>
-    </Transition>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
-/* ---------- 页头工具：搜索框 + 新建 ---------- */
-.page-header { position: relative; }
+.notes-page { padding-top: 0.6rem; }
+
+/* ---------- 搜索 + 排序 ---------- */
 .page-header__tools {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin-top: 0.6rem;
 }
 .search {
   display: inline-flex;
@@ -354,13 +383,11 @@ const hasDraft = () => Object.keys(drafts).length > 0
   background: var(--card-bg);
   color: var(--faint);
   transition: border-color 0.2s ease;
-  flex: 1;
-  max-width: 16rem;
 }
 .search:focus-within { border-color: var(--accent); }
 .search__input {
-  flex: 1;
   min-width: 0;
+  width: 9.5rem;
   border: none;
   background: transparent;
   color: var(--text);
@@ -370,210 +397,323 @@ const hasDraft = () => Object.keys(drafts).length > 0
 }
 .search__input::placeholder { color: var(--faint); }
 
-/* ---------- 分段切换 ---------- */
+.notes-bar {
+  display: flex;
+  align-items: center;
+  margin: 0.2rem 0 1.3rem;
+}
 .seg {
   display: inline-flex;
-  gap: 0.3rem;
-  padding: 0.25rem;
+  gap: 0.25rem;
+  padding: 0.2rem;
   border-radius: 999px;
   border: 1px solid var(--card-border);
   background: var(--card-bg);
-  margin: 1.4rem 0 1.8rem;
 }
 .seg__btn {
+  padding: 0.32rem 0.85rem;
   border: none;
-  background: transparent;
-  padding: 0.4rem 1rem;
   border-radius: 999px;
-  font-size: 0.85rem;
+  background: transparent;
   color: var(--muted);
+  font-size: 0.8rem;
+  font-family: inherit;
+  cursor: pointer;
   transition: color 0.2s ease, background-color 0.2s ease;
 }
 .seg__btn:hover { color: var(--text); }
 .seg__btn--active {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-/* ---------- 时间线 ---------- */
-.timeline {
-  display: flex;
-  flex-direction: column;
-}
-.timeline__item {
-  display: flex;
-  gap: 1rem;
-}
-.timeline__rail {
-  position: relative;
-  flex: none;
-  width: 1.2rem;
-  display: flex;
-  justify-content: center;
-}
-/* 竖向连线 */
-.timeline__rail::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  transform: translateX(-50%);
-  background: var(--card-border);
-}
-.timeline__item:first-child .timeline__rail::before { top: 0.6rem; }
-.timeline__item:last-child .timeline__rail::before { bottom: auto; height: 0.6rem; }
-
-.timeline__dot {
-  position: relative;
-  z-index: 1;
-  margin-top: 1.9rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 999px;
-  background: var(--faint);
-  transition: background-color 0.25s ease, box-shadow 0.25s ease;
-}
-.timeline__dot--open {
+  color: #1a0e0e;
   background: var(--accent);
-  box-shadow: 0 0 10px var(--accent-soft);
-}
-
-.timeline__body {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 1.1rem;
-}
-.timeline__del {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  width: 1.6rem;
-  height: 1.6rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--card-border);
-  border-radius: 999px;
-  background: var(--card-bg);
-  color: var(--muted);
-  font-size: 0.72rem;
-  cursor: pointer;
-  transition: color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
-  z-index: 2;
-}
-.timeline__del:hover { color: #ff8282; border-color: #ff8282; }
-.timeline__del:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.timeline__date {
-  display: block;
-  font-size: 0.76rem;
-  color: var(--faint);
-  margin-bottom: 0.3rem;
-}
-.timeline__title {
-  margin: 0 0 0.35rem;
-  font-size: 1.08rem;
   font-weight: 600;
 }
-.timeline__title--empty { margin-top: 0.4rem; }
-.timeline__text {
-  margin: 0;
-  font-size: 0.92rem;
-  color: var(--muted);
-  line-height: 1.75;
+
+.notes-state {
+  padding: 3rem 0;
+  text-align: center;
+  font-size: 0.9rem;
 }
-.timeline__text--clamped {
+
+/* ---------- 卡片墙 ---------- */
+.works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1.1rem;
+}
+
+.work {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+.work:hover {
+  border-color: var(--card-border-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--card-shadow-hover);
+}
+
+/* 图案在上：整宽封面，文字在下 */
+.work__cover {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  overflow: hidden;
+  background: linear-gradient(150deg, rgba(255, 130, 130, 0.22), rgba(120, 120, 140, 0.16));
+}
+.work__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  display: block;
+}
+.work__cover-ph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  color: var(--text);
+  opacity: 0.38;
+}
+
+/* 图片上的三处信息：评分左上、连载状态右上、标签右下 */
+.work__score,
+.work__badge {
+  position: absolute;
+  top: 0.6rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 0.45rem;
+  background: rgba(8, 8, 10, 0.55);
+  line-height: 1.5;
+  backdrop-filter: blur(6px);
+}
+.work__score {
+  left: 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.work__badge {
+  right: 0.6rem;
+  font-size: 0.62rem;
+  color: #f2f2f2;
+}
+
+.work__tags {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.work__tags .tag {
+  padding: 0.05rem 0.42rem;
+  font-size: 0.62rem;
+  color: #f2f2f2;
+  border-color: transparent;
+  background: rgba(8, 8, 10, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.work__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.85rem 0.95rem 1rem;
+}
+
+.work__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.work__link {
+  color: inherit;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.work__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+}
+.work__link:focus-visible { outline: none; }
+.work__link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
-.timeline__more {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-top: 0.6rem;
-  padding: 0;
-  border: none;
-  background: transparent;
-  font-size: 0.82rem;
-  color: var(--accent);
-}
-.timeline__more svg { transition: transform 0.25s ease; }
-
-/* ---------- contenteditable 编辑提示 ---------- */
-.editable {
-  outline: none;
-  border-radius: 4px;
-  transition: box-shadow 0.15s ease;
-}
-.editable:hover { box-shadow: 0 0 0 1px var(--accent-soft); }
-.editable:focus { box-shadow: 0 0 0 1.5px var(--accent); }
-
-.empty {
-  text-align: center;
-  color: var(--faint);
-  padding: 3rem 0;
-}
-.skeleton-list { display: flex; flex-direction: column; gap: 0.8rem; }
-.skeleton {
-  border-radius: 0.7rem;
-  background: var(--card-border);
-  opacity: 0.5;
-  animation: blink 1.4s ease-in-out infinite;
-}
-.skeleton--row { height: 6rem; }
-
-/* ---------- 浮动保存条 ---------- */
-.edit-bar {
-  position: fixed;
-  right: 1.2rem;
-  bottom: 1.2rem;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.6rem 0.9rem 0.6rem 1rem;
-  border-radius: 999px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-}
-.edit-bar__hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
+.work__text {
+  margin: 0;
   font-size: 0.8rem;
+  line-height: 1.7;
   color: var(--muted);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.edit-bar__dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent-soft);
-  animation: blink 2s ease-in-out infinite;
+.work__text--lead {
+  font-size: 0.86rem;
+  color: var(--text);
+  -webkit-line-clamp: 4;
 }
-.edit-bar__save {
-  padding: 0.42rem 1rem;
-  border-radius: 999px;
-  border: none;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.82rem;
-  cursor: pointer;
+
+.work__actions {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.45rem;
+  z-index: 3;
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.1rem;
+  border-radius: 0.5rem;
+  background: var(--card-bg);
+  opacity: 0;
   transition: opacity 0.2s ease;
 }
-.edit-bar__save:hover:not(:disabled) { opacity: 0.88; }
-.edit-bar__save:disabled { opacity: 0.5; cursor: not-allowed; }
-.edit-bar__saved {
+.work:hover .work__actions,
+.work:focus-within .work__actions { opacity: 1; }
+.work__action {
+  border: none;
+  background: transparent;
+  padding: 0.08rem 0.34rem;
+  border-radius: 0.35rem;
+  color: var(--faint);
+  font-size: 0.7rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.work__action:hover { color: var(--accent); }
+
+/* ---------- 编辑弹窗 ---------- */
+.work-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  background: rgba(8, 8, 10, 0.62);
+  backdrop-filter: blur(6px);
+}
+.work-form {
+  width: min(580px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 1.4rem 1.5rem 1.2rem;
+  border-radius: 1.1rem;
+}
+.work-form__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+.work-form__title { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.work-form__close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+}
+.work-form__close:hover { color: var(--accent); }
+
+.work-form__error {
+  margin: 0 0 0.7rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 130, 130, 0.3);
+  background: rgba(255, 130, 130, 0.12);
+  color: #ff9a9a;
   font-size: 0.8rem;
-  color: #34d399;
+}
+
+.work-form__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+.work-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.work-field--wide { grid-column: 1 / -1; }
+.work-field input,
+.work-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+}
+.work-field input:focus,
+.work-field textarea:focus { border-color: var(--accent); }
+
+.cover-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cover-thumb {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 53px;
+  border-radius: 0.35rem;
+  overflow: hidden;
+  background: rgba(120, 120, 140, 0.18);
+  display: grid;
+  place-items: center;
+}
+.cover-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cover-thumb__ph { font-size: 0.85rem; color: var(--faint); }
+.cover-row input { flex: 1; min-width: 0; }
+.cover-upload {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.76rem;
+  cursor: pointer;
   white-space: nowrap;
+}
+
+.work-form__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 640px) {
+  .page-header__tools { flex-wrap: wrap; }
+  .search__input { width: 7rem; }
+  .work-form__grid { grid-template-columns: 1fr; }
+  .works { grid-template-columns: 1fr; }
+  .work__cover { height: 168px; }
 }
 </style>

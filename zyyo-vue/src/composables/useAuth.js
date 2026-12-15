@@ -13,6 +13,7 @@ const loading = ref(false)
 
 const isLoggedIn = computed(() => !!token.value)
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isTourist = computed(() => user.value?.role === 'TOURIST')
 
 /** 登录：{ token, user } 落地本地。 */
 async function login(username, password) {
@@ -97,6 +98,7 @@ export function useAuth() {
     user,
     isLoggedIn,
     isAdmin,
+    isTourist,
     loading,
     login,
     register,

@@ -389,6 +389,8 @@ onBeforeUnmount(() => closeLightbox())
                   :src="photoThumb(p.url)"
                   :data-full="p.url"
                   :data-photo-id="p.id"
+                  width="400"
+                  height="300"
                   :alt="p.caption || g.name"
                   loading="lazy"
                   decoding="async"
@@ -651,22 +653,22 @@ onBeforeUnmount(() => closeLightbox())
   padding-bottom: 0.15rem;
 }
 
-/* ---------- 照片瀑布流（保留原始比例） ---------- */
+/* ---------- 照片网格：统一 4:3 裁切，和相册详情页一致 ---------- */
 .theme__grid {
-  column-count: 2;
-  column-gap: 0.8rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
 }
 @media (min-width: 820px) {
   .theme__grid {
-    column-count: 3;
-    column-gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
   }
 }
 
 .shot {
   position: relative;
-  break-inside: avoid;
-  margin: 0 0 0.95rem;
+  margin: 0;
   padding: 0;
 }
 .shot__frame {
@@ -685,6 +687,8 @@ onBeforeUnmount(() => closeLightbox())
 .shot__open {
   display: block;
   width: 100%;
+  /* 统一比例：不管原图横竖，格子一律 4:3，图片 cover 裁切 */
+  aspect-ratio: 4 / 3;
   padding: 0;
   border: none;
   background: transparent;
@@ -693,7 +697,7 @@ onBeforeUnmount(() => closeLightbox())
 }
 .shot__open img {
   width: 100%;
-  height: auto;
+  height: 100%;
   object-fit: cover;
   transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
 }

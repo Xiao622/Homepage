@@ -725,6 +725,8 @@ const excerptHtml = computed(() => {
 .post-page__content :deep(figure img) {
   width: 100%;
   margin: 0;
+  /* 截图尺寸未知：先按 16:9 占位，加载完自动换成真实比例，避免正文跳动 */
+  aspect-ratio: auto 16 / 9;
   box-shadow: 0 0 0 1px var(--card-border), 0 10px 28px -14px var(--shadow-color, rgba(0, 0, 0, 0.45));
 }
 .post-page__content :deep(figure[data-w="wide"] img) { width: 78%; }

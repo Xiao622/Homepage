@@ -53,7 +53,13 @@ CREATE TABLE `t_note` (
   `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `note_date`  VARCHAR(20)     NOT NULL COMMENT '日期，展示用（如 09-11 / 2026-9-17）',
   `title`      VARCHAR(255)    NULL COMMENT '可选标题',
-  `text`       TEXT            NOT NULL COMMENT '正文',
+  `text`       TEXT            NOT NULL COMMENT '正文 / 短评',
+  `author`     VARCHAR(80)     NULL COMMENT '作者（作品字段）',
+  `cover`      VARCHAR(500)    NULL COMMENT '封面图 URL',
+  `tags`       VARCHAR(120)    NULL COMMENT '标签，逗号分隔',
+  `rating`     DECIMAL(3,1)    NULL DEFAULT 0 COMMENT '评分 0~10，0 表示未评分',
+  `status`     VARCHAR(20)     NULL COMMENT '阅读状态：已读完 / 在读 / 搁置…',
+  `length`     VARCHAR(20)     NULL COMMENT '篇幅，展示用（32 万字 / 12 篇）',
   `expandable` TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否可展开',
   `created_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
@@ -73,16 +79,32 @@ CREATE TABLE `t_photo` (
   KEY `idx_taken_date` (`taken_date`)
 ) ENGINE = InnoDB COMMENT = '相册照片';
 
+-- ---------- 账号（游客 / 管理员） ----------
+DROP TABLE IF EXISTS `t_user`;
+CREATE TABLE `t_user` (
+  `id`            BIGINT       NOT NULL AUTO_INCREMENT,
+  `username`      VARCHAR(32)  NOT NULL COMMENT '登录名（唯一）',
+  `password_hash` VARCHAR(100) NOT NULL COMMENT 'BCrypt 哈希',
+  `role`          VARCHAR(16)  NOT NULL DEFAULT 'TOURIST' COMMENT 'TOURIST / ADMIN',
+  `status`        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常 / 0 禁用',
+  `created_at`    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`)
+) ENGINE = InnoDB COMMENT = '站点账号';
+
 -- ---------- 照片评论 ----------
 DROP TABLE IF EXISTS `t_photo_comment`;
 CREATE TABLE `t_photo_comment` (
   `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `photo_id`   BIGINT UNSIGNED NOT NULL COMMENT '所属照片 id',
-  `author`     VARCHAR(64)     NOT NULL COMMENT '评论者昵称',
+  `user_id`    BIGINT          NULL     COMMENT '评论者账号 id（历史匿名评论为 NULL）',
+  `author`     VARCHAR(64)     NOT NULL COMMENT '评论者昵称（发评时的用户名快照）',
   `content`    VARCHAR(500)    NOT NULL COMMENT '评论内容',
   `created_at` TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_photo` (`photo_id`)
+  KEY `idx_photo` (`photo_id`),
+  KEY `idx_comment_user` (`user_id`)
 ) ENGINE = InnoDB COMMENT = '照片评论';
 
 -- ---------- 音乐曲目 ----------
@@ -210,3 +232,17 @@ INSERT INTO `t_track` (`id`, `title`, `en_title`, `artist`, `duration`, `cover_s
 (7,  '雨后窗台',   'Rainy Window',            'Leo Tapes', 198, 6),
 (8,  '纸飞机',     'Paper Planes',            'Leo Tapes', 187, 7);
 
+-- ---------- 留言板 ----------
+DROP TABLE IF EXISTS `t_guestbook`;
+CREATE TABLE `t_guestbook` (
+  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`    BIGINT          NULL COMMENT '留言者账号 id',
+  `author`     VARCHAR(64)     NOT NULL COMMENT '留言者昵称（发留言时的用户名快照）',
+  `content`    VARCHAR(600)    NOT NULL COMMENT '留言内容（最多 300 字）',
+  `reply`      VARCHAR(600)    NULL COMMENT '站长回复',
+  `reply_at`   DATETIME        NULL COMMENT '回复时间',
+  `created_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_gb_user` (`user_id`),
+  KEY `idx_gb_created` (`created_at`)
+) ENGINE = InnoDB COMMENT = '留言板';

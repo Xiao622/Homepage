@@ -4,5 +4,6 @@ Allow: /
 # 编辑入口不进索引
 Disallow: /login
 Disallow: /blog/new
+Disallow: /admin
 
 Sitemap: https://fuxiaotian.tech/sitemap.xml

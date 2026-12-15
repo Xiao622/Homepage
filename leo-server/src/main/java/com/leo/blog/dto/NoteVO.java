@@ -16,5 +16,23 @@ public class NoteVO {
 
     private String text;
 
+    /** 作者（作品字段） */
+    private String author;
+
+    /** 封面图 URL */
+    private String cover;
+
+    /** 标签，逗号分隔 */
+    private String tags;
+
+    /** 评分 0~10；0 表示未评分 */
+    private java.math.BigDecimal rating;
+
+    /** 阅读状态 */
+    private String status;
+
+    /** 篇幅（展示用） */
+    private String length;
+
     private Boolean expandable;
 }

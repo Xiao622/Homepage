@@ -2,6 +2,7 @@ package com.leo.blog.controller;
 
 import com.leo.blog.common.Result;
 import com.leo.blog.common.UserContext;
+import com.leo.blog.entity.User;
 import com.leo.blog.dto.PhotoVO;
 import com.leo.blog.service.PhotoService;
 import lombok.RequiredArgsConstructor;
@@ -67,20 +68,40 @@ public class PhotoController {
         return Result.ok(photoService.listComments(id));
     }
 
-    /** POST /api/photos/{id}/comments —— 发表照片评论（公开；body：{author, content}） */
+    /** POST /api/photos/{id}/comments —— 发表评论（需登录：游客 / 管理员；body：{content}） */
     @PostMapping("/{id}/comments")
     public Result<Map<String, Object>> comment(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body) {
+        User me = UserContext.current();
+        if (me == null) {
+            return Result.error(401, "请先登录后再评论");
+        }
         try {
-            String author = body == null ? null : body.get("author");
             String content = body == null ? null : body.get("content");
-            return Result.ok(photoService.addComment(id, author, content));
+            return Result.ok(photoService.addComment(id, me.getId(), me.getUsername(), content));
         } catch (IllegalArgumentException e) {
             if ("照片不存在".equals(e.getMessage())) {
                 return Result.error(404, e.getMessage());
             }
             return Result.error(400, e.getMessage());
+        }
+    }
+
+    /** DELETE /api/photos/{id}/comments/{commentId} —— 删除评论（本人或管理员） */
+    @DeleteMapping("/{id}/comments/{commentId}")
+    public Result<Void> deleteComment(@PathVariable Long id, @PathVariable Long commentId) {
+        User me = UserContext.current();
+        if (me == null) {
+            return Result.error(401, "请先登录");
+        }
+        try {
+            photoService.deleteComment(id, commentId, me.getId(), UserContext.isAdmin());
+            return Result.ok();
+        } catch (IllegalArgumentException e) {
+            return Result.error(404, e.getMessage());
+        } catch (IllegalStateException e) {
+            return Result.error(403, e.getMessage());
         }
     }
 

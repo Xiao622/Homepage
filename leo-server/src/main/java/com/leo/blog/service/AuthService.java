@@ -21,6 +21,8 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * 账号认证服务（JWT + BCrypt）：
@@ -42,7 +44,15 @@ public class AuthService {
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    /** 注册新用户（role=USER）。 */
+    /** 用户名：中英文、数字、下划线，3~32 位（不允许空格与符号） */
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[\\p{IsHan}A-Za-z0-9_]{3,32}$");
+
+    /** 保留名（小写比较）：避免游客注册成容易误导的名字 */
+    private static final Set<String> RESERVED_NAMES = Set.of(
+            "admin", "administrator", "root", "system", "sys", "leo", "tourist", "guest",
+            "support", "official", "管理员", "站长", "官方", "客服", "系统", "游客");
+
+    /** 注册新用户（role=TOURIST，即“游客”）。 */
     public LoginVO register(RegisterReq req) {
         String username = trim(req == null ? null : req.getUsername());
         String password = req == null ? null : req.getPassword();
@@ -61,7 +71,7 @@ public class AuthService {
         User user = new User();
         user.setUsername(username);
         user.setPasswordHash(encoder.encode(password));
-        user.setRole(User.ROLE_USER);
+        user.setRole(User.ROLE_TOURIST);
         user.setStatus(1);
         userMapper.insert(user);
 
@@ -113,8 +123,8 @@ public class AuthService {
         if (!StringUtils.hasText(oldPassword) || !StringUtils.hasText(newPassword)) {
             throw new IllegalArgumentException("请输入旧密码与新密码");
         }
-        if (newPassword.length() < 6 || newPassword.length() > 64) {
-            throw new IllegalArgumentException("新密码长度需为 6~64 位");
+        if (newPassword.length() < 8 || newPassword.length() > 64) {
+            throw new IllegalArgumentException("新密码长度需为 8~64 位");
         }
         if (!encoder.matches(oldPassword, current.getPasswordHash())) {
             throw new IllegalArgumentException("旧密码不正确");
@@ -151,11 +161,17 @@ public class AuthService {
     }
 
     private void validateCredential(String username, String password) {
-        if (!StringUtils.hasText(username) || username.length() < 3 || username.length() > 32) {
-            throw new IllegalArgumentException("用户名长度需为 3~32 位");
+        if (!StringUtils.hasText(username) || !USERNAME_PATTERN.matcher(username).matches()) {
+            throw new IllegalArgumentException("用户名只能包含中英文、数字和下划线，长度 3~32 位");
         }
-        if (!StringUtils.hasText(password) || password.length() < 6 || password.length() > 64) {
-            throw new IllegalArgumentException("密码长度需为 6~64 位");
+        if (RESERVED_NAMES.contains(username.toLowerCase())) {
+            throw new IllegalArgumentException("该用户名为保留名称，请换一个");
+        }
+        if (!StringUtils.hasText(password) || password.length() < 8 || password.length() > 64) {
+            throw new IllegalArgumentException("密码长度需为 8~64 位");
+        }
+        if (username.equalsIgnoreCase(password)) {
+            throw new IllegalArgumentException("密码不能与用户名相同");
         }
     }
 

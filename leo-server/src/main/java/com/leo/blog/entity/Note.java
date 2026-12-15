@@ -25,6 +25,24 @@ public class Note {
 
     private String text;
 
+    /** 作者（作品字段，纯随记时为空） */
+    private String author;
+
+    /** 封面图 URL（相对站点的 /uploads/...） */
+    private String cover;
+
+    /** 标签，逗号分隔（科幻,经典） */
+    private String tags;
+
+    /** 评分 0~10，一位小数；0 表示未评分 */
+    private java.math.BigDecimal rating;
+
+    /** 阅读状态：已读完 / 在读 / 搁置… */
+    private String status;
+
+    /** 篇幅，展示用（如「32 万字」「12 篇」） */
+    private String length;
+
     /** 是否可展开 */
     private Boolean expandable;
 

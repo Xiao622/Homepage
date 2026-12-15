@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuth } from '@/composables/useAuth'
 
 /**
  * 路由表：站点各页面。
@@ -37,6 +38,12 @@ const routes = [
     meta: { title: 'Notes — Leo' },
   },
   {
+    path: '/notes/:id',
+    name: 'note-detail',
+    component: () => import('@/views/NoteDetailView.vue'),
+    meta: { title: 'Note — Leo' },
+  },
+  {
     path: '/music',
     name: 'music',
     component: () => import('@/views/MusicView.vue'),
@@ -66,7 +73,19 @@ const routes = [
     component: () => import('@/views/AuthView.vue'),
     meta: { title: 'Account — Leo' },
   },
+  {
+    path: '/admin/users',
+    name: 'admin-users',
+    component: () => import('@/views/AdminUsersView.vue'),
+    meta: { title: 'Users — Leo', requiresAdmin: true },
+  },
   // 兜底：未匹配的地址进 404 页（保留原地址，方便点返回）
+  {
+    path: '/guestbook',
+    name: 'guestbook',
+    component: () => import('@/views/GuestbookView.vue'),
+    meta: { title: 'Guestbook — Leo' },
+  },
   {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
@@ -87,6 +106,14 @@ const router = createRouter({
 
 router.afterEach((to) => {
   document.title = to.meta?.title || 'Leo'
+})
+
+/* 管理页守卫：非管理员直接送回登录页，登录后再跳回来 */
+router.beforeEach((to) => {
+  if (!to.meta?.requiresAdmin) return true
+  const { isAdmin } = useAuth()
+  if (isAdmin.value) return true
+  return { path: '/login', query: { redirect: to.fullPath } }
 })
 
 export default router

@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+
+    <!-- 主题：在样式生效前定好 data-theme，浅色系统用户不会先看到一帧黑底 -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('Leo-theme')
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+          document.documentElement.dataset.theme = theme
+        } catch (e) {
+          /* 读不到 localStorage 就沿用 <html> 上的默认值 */
+        }
+      })()
+    </script>
     <meta
       name="description"
       content="Leo 的个人站点：慢慢写，慢慢生活。代码、设计与日常生活的笔记，也有音乐、相册和一些小工具。"

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTheme } from '@/composables/useTheme'
 import { useMusicPlayer } from '@/composables/useMusicPlayer'
@@ -13,7 +13,7 @@ import { t, locale, toggleLang } from '@/i18n'
  */
 const { theme, toggle } = useTheme()
 const { open, toggleDrawer } = useMusicPlayer()
-const { isEditMode, logout } = useEditMode()
+const { isEditMode } = useEditMode()
 const { isLoggedIn, user } = useAuth()
 const route = useRoute()
 const router = useRouter()
@@ -25,22 +25,29 @@ const navItems = [
   { label: 'nav.photos', to: '/photos' },
   { label: 'nav.music', to: '/music' },
   { label: 'nav.about', to: '/about' },
+  { label: 'nav.guestbook', to: '/guestbook' },
 ]
 
 const menuOpen = ref(false)
+
+/* 移动端菜单：Esc 关闭（键盘用户不必再去找开关） */
+function onMenuKeydown(e) {
+  if (e.key === 'Escape' && menuOpen.value) menuOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', onMenuKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onMenuKeydown))
 
 function isActive(to) {
   if (to === '/') return route.path === '/'
   return route.path.startsWith(to)
 }
 
-/** 账号入口：编辑模式中点按退出编辑；否则进入账号中心页。 */
+/**
+ * 账号入口：永远进入账号中心。
+ * 退出编辑模式 / 退出登录都放在账号中心里操作，避免误触顶栏就把登录态清掉。
+ */
 function onAccountClick() {
-  if (isEditMode.value) {
-    logout()
-  } else {
-    router.push('/login')
-  }
+  router.push('/login')
 }
 </script>
 
@@ -61,6 +68,7 @@ function onAccountClick() {
           :to="item.to"
           class="nav__link"
           :class="{ 'nav__link--active': isActive(item.to) }"
+          :aria-current="isActive(item.to) ? 'page' : null"
         >
           {{ t(item.label) }}
         </RouterLink>
@@ -72,7 +80,7 @@ function onAccountClick() {
           class="icon-btn"
           :class="{ 'icon-btn--active': open }"
           :title="open ? t('topbar.closeMusic') : t('topbar.openMusic')"
-          aria-label="Toggle music player"
+          :aria-label="t('topbar.musicToggle')"
           @click="toggleDrawer"
         >
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -85,7 +93,7 @@ function onAccountClick() {
         <button
           class="icon-btn"
           :title="theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')"
-          aria-label="Toggle theme"
+          :aria-label="t('topbar.themeToggle')"
           @click="toggle"
         >
           <!-- 月亮 / 太阳 -->
@@ -98,24 +106,19 @@ function onAccountClick() {
           </svg>
         </button>
 
-        <!-- 账号 / 编辑模式开关：未登录显示人形（进入账号中心），编辑模式显示铅笔（退出编辑） -->
+        <!-- 账号入口：始终进入账号中心（编辑模式用红色高亮做提示，退出操作在账号中心里） -->
         <button
           class="icon-btn"
           :class="{ 'icon-btn--active': isEditMode }"
-          :title="isEditMode ? t('topbar.exitEdit') : isLoggedIn ? t('topbar.account') : t('topbar.adminLogin')"
-          :aria-label="isEditMode ? t('topbar.exitEdit') : t('topbar.account')"
+          :title="isLoggedIn ? t('topbar.account') : t('topbar.adminLogin')"
+          :aria-label="isLoggedIn ? t('topbar.account') : t('topbar.adminLogin')"
           @click="onAccountClick"
         >
-          <!-- 编辑模式：铅笔图标；否则：人形图标（登录后右上角加小圆点） -->
-          <svg v-if="!isEditMode" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="8" r="4" />
             <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
           </svg>
-          <svg v-else viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
-          <span v-if="isLoggedIn && !isEditMode" class="dot" aria-hidden="true" />
+          <span v-if="isLoggedIn" class="dot" aria-hidden="true" />
         </button>
 
         <!-- 语言切换（右上角）：中文模式显示 EN，英文模式显示 中 -->
@@ -131,7 +134,9 @@ function onAccountClick() {
         <!-- 移动端菜单开关 -->
         <button
           class="icon-btn menu-btn"
-          aria-label="Toggle menu"
+          :aria-label="t('topbar.menuToggle')"
+          :aria-expanded="menuOpen ? 'true' : 'false'"
+          aria-controls="mobile-nav"
           @click="menuOpen = !menuOpen"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -144,13 +149,14 @@ function onAccountClick() {
 
     <!-- 移动端下拉菜单 -->
     <Transition name="fade">
-      <nav v-if="menuOpen" class="mobile-nav container" aria-label="Mobile navigation">
+      <nav v-if="menuOpen" id="mobile-nav" class="mobile-nav container" aria-label="Mobile navigation">
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
           class="mobile-nav__link"
           :class="{ 'mobile-nav__link--active': isActive(item.to) }"
+          :aria-current="isActive(item.to) ? 'page' : null"
           @click="menuOpen = false"
         >
           {{ t(item.label) }}

@@ -40,6 +40,16 @@ public class NoteController {
     }
 
     /** POST /api/notes —— 新建随记（需登录） */
+    /** GET /api/notes/{id} — 单条详情（公开） */
+    @GetMapping("/{id}")
+    public Result<NoteVO> detail(@PathVariable Long id) {
+        NoteVO vo = noteService.getNote(id);
+        if (vo == null) {
+            return Result.error(404, "随记不存在");
+        }
+        return Result.ok(vo);
+    }
+
     @PostMapping
     public Result<NoteVO> create(
             @RequestHeader(value = "Authorization", required = false) String auth,

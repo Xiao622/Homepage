@@ -31,15 +31,31 @@ Spring Boot 3.2.5 + MyBatis-Plus 3.5.7 + MySQL 8 的个人站点接口（查询 
 | Photos | `POST /api/photos` | 上传照片（需登录；multipart：file + category + takenDate + caption；格式白名单 jpg/jpeg/png/gif/webp/bmp/avif/svg，非白名单 400） |
 | Photos | `PUT /api/photos/{id}` | 更新照片信息（需登录；category/takenDate/caption，不存在 404） |
 | Photos | `DELETE /api/photos/{id}` | 删除照片（需登录；同时删除磁盘文件与该照片评论） |
-| Photos | `GET /api/photos/{id}/comments` | 照片评论列表（公开，时间正序） |
-| Photos | `POST /api/photos/{id}/comments` | 发表照片评论（公开；body：{author, content}；照片不存在 404、昵称/内容为空 400） |
+| Photos | `GET /api/photos/{id}/comments` | 照片评论列表（公开，时间正序；每条带 userId，历史匿名评论为 null） |
+| Photos | `POST /api/photos/{id}/comments` | 发表照片评论（**需登录**：游客或管理员；body 只收 `{content}`，作者取自 token；10 秒限 1 条、最多 200 字；未登录 401） |
+| Photos | `DELETE /api/photos/{id}/comments/{commentId}` | 删除评论（需登录；本人删自己的，管理员删任意；他人评论 403） |
 | Photos | `GET /uploads/{filename}` | 照片文件流（公开；从 uploads/ 目录回放，前端经 Vite 代理 `/uploads` 访问） |
+| 账号 | `GET /api/admin/users?keyword=&page=&pageSize=` | 账号列表（仅管理员；带 role / status / commentCount） |
+| 账号 | `PUT /api/admin/users/{id}/status` | 启用 / 禁用账号（仅管理员；body `{status: 0|1}`；不能操作 ADMIN） |
+| 留言 | `GET /api/guestbook` | 留言列表（公开，时间倒序） |
+| 留言 | `POST /api/guestbook` | 发表留言（需登录；body 只收 `{content}`，作者取自 token；10 秒限 1 条、最多 300 字） |
+| 留言 | `DELETE /api/guestbook/{id}` | 删除留言（本人或管理员；他人留言 403） |
+| 留言 | `PUT /api/guestbook/{id}/reply` | 站长回复（仅管理员；回复留空表示清除） |
 
 统一返回体：`{ "code": 0, "message": "ok", "data": ... }`（code=0 成功；
 登录失败 code=400，未登录/过期 code=401）。
 
-> 登录令牌：内存 Map 存储、30 分钟过期（`common/TokenStore.java`），演示用；
-> 生产环境建议替换为 JWT / Redis 会话。管理员密码在 t_site_config 中为明文，演示项目约定。
+**账号与权限**
+
+| 角色 | 说明 | 能做什么 |
+| --- | --- | --- |
+| `TOURIST` | 游客（注册即得） | 浏览站点、在相册发表评论、在留言板留言，删除自己的评论 / 留言 |
+| `ADMIN` | 管理员（原有账号） | 上述全部 + 编辑模式：文章 / 照片 / 音乐 / 随记 / 关于 / 首页文案的增删改、删除任意评论、游客管理 |
+
+- 注册：`POST /api/auth/register`，用户名 3~32 位（中英文 / 数字 / 下划线），密码 8~64 位且不能与用户名相同；用户名唯一；`admin`、`root`、`管理员` 等为保留名。
+- 令牌：JWT（HS256，默认 24 小时，见 `common/JwtUtil.java`）；生产环境务必用 `LEO_JWT_SECRET` 覆盖默认密钥。
+- 密码：BCrypt 哈希存 `t_user`；`t_site_config` 里的旧管理员明文凭证仅作首次登录的自动迁移回退。
+- 禁用账号：`status=0` 后该 token 立即失效（`AuthFilter` 不再注入用户上下文）。
 
 ## 启动方式
 

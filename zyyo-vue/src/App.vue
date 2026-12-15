@@ -4,6 +4,8 @@ import { RouterView } from 'vue-router'
 import TopBar from '@/components/layout/TopBar.vue'
 import SiteFooter from '@/components/layout/SiteFooter.vue'
 import MusicPlayer from '@/components/music/MusicPlayer.vue'
+import SnowFall from '@/components/layout/SnowFall.vue'
+import { t } from '@/i18n'
 
 /**
  * 首屏加载动画：深色遮罩 + “Leo” 大字 + 红色扫描线。
@@ -38,8 +40,14 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
+  <!-- 键盘用户：第一个 Tab 焦点就是「跳到正文」 -->
+  <a class="skip-link" href="#main-content">{{ t('a11y.skip') }}</a>
+
   <!-- 背景层：呼吸动画只动 transform，不重绘背景图 -->
   <div class="site-bg" aria-hidden="true" />
+
+  <!-- 全站飘雪（减少动效时自动不渲染） -->
+  <SnowFall />
 
   <!-- 首屏 Loader -->
   <Transition name="loader-fade">
@@ -56,7 +64,7 @@ onBeforeUnmount(() => clearTimeout(timer))
   <TopBar />
 
   <!-- 页面主体：路由出口 -->
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     <RouterView v-slot="{ Component }">
       <Transition name="fade" mode="out-in">
         <component :is="Component" />

@@ -27,14 +27,45 @@ const currentTag = ref('')
 const keywordInput = ref('')
 const keyword = ref('')
 let searchTimer = null
+let stopQueryWatch = null
+let bootstrapped = false
+
+/**
+ * URL 是唯一状态源：?tag= / ?q= / ?page=
+ * 搜索、翻页、点标签都只改 URL，再由 route.query 的 watcher 统一加载，
+ * 这样刷新、分享链接、浏览器前进后退都能还原。
+ */
+function readQuery(q = route.query) {
+  return {
+    tag: typeof q.tag === 'string' ? q.tag : '',
+    keyword: typeof q.q === 'string' ? q.q : '',
+    page: Math.max(1, Number.parseInt(q.page, 10) || 1),
+  }
+}
+
+function writeQuery(next, replace = false) {
+  const query = {}
+  if (next.tag) query.tag = next.tag
+  if (next.keyword) query.q = next.keyword
+  if (next.page > 1) query.page = String(next.page)
+  const nav = replace ? router.replace : router.push
+  return nav({ query })
+}
+
+function patchQuery(patch, replace = false) {
+  return writeQuery({ ...readQuery(), ...patch }, replace)
+}
 
 function onSearchInput() {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
-    keyword.value = keywordInput.value.trim()
-    page.value = 1
-    load()
+    patchQuery({ keyword: keywordInput.value.trim(), page: 1 }, true)
   }, 300)
+}
+
+/** 翻页只改 URL；真正的请求由 syncFromRoute 触发 */
+function changePage(p) {
+  patchQuery({ page: p })
 }
 
 /** 重新加载列表 + 标签云。 */
@@ -53,6 +84,11 @@ async function load() {
     })
     posts.value = data.list
     total.value = data.total
+    // 分享链接里的页码越界：回到最后一页
+    if (!data.list.length && data.total > 0 && page.value > 1) {
+      const last = Math.max(1, Math.ceil(data.total / pageSize))
+      if (last < page.value) patchQuery({ page: last }, true)
+    }
   } catch (e) {
     console.error('Load posts failed:', e)
   } finally {
@@ -68,37 +104,33 @@ async function loadTags() {
   }
 }
 
-function pickTag(name) {
-  currentTag.value = name
-  page.value = 1
-  router.replace({ query: name ? { tag: name } : {} })
-  load()
-}
-
-function changePage(p) {
-  page.value = p
-  load()
+/** URL 变化（含前进后退）：把状态抄回本地并加载 */
+function syncFromRoute() {
+  const next = readQuery()
+  const changed =
+    next.tag !== currentTag.value ||
+    next.keyword !== keyword.value ||
+    next.page !== page.value
+  currentTag.value = next.tag
+  keyword.value = next.keyword
+  keywordInput.value = next.keyword
+  page.value = next.page
+  if (!bootstrapped || changed) {
+    bootstrapped = true
+    load()
+  }
 }
 
 onMounted(async () => {
-  // 同步 URL 中的标签
-  const q = route.query.tag
-  currentTag.value = typeof q === 'string' ? q : ''
-  watch(
-    () => route.query.tag,
-    (v) => {
-      if (typeof v === 'string' && v !== currentTag.value) {
-        currentTag.value = v
-        page.value = 1
-        load()
-      }
-    },
-  )
   await loadTags()
-  load()
+  syncFromRoute()
+  stopQueryWatch = watch(() => route.query, syncFromRoute)
 })
 
-onBeforeUnmount(() => clearTimeout(searchTimer))
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  if (stopQueryWatch) stopQueryWatch()
+})
 
 const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
 </script>
@@ -108,7 +140,7 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
     <header class="page-header">
       <div class="page-header__main">
         <h1>Blog</h1>
-        <p class="sub">{{ t('blog.postsCount', { n: total }) }}</p>
+        <p class="sub" aria-live="polite">{{ t('blog.postsCount', { n: total }) }}</p>
       </div>
       <div class="page-header__tools">
         <div class="search">
@@ -151,29 +183,26 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
           >
             <div class="post__top">
               <time class="post__date mono">{{ post.date }}</time>
-              <RouterLink
-                :to="`/blog/${post.slug}`"
-                class="post__arrow"
-                :title="t('blog.readMore')"
-                :aria-label="t('blog.readMore')"
-              >
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <span class="post__arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14m-6-6 6 6-6 6" />
                 </svg>
-              </RouterLink>
+              </span>
             </div>
 
-            <h2 class="post__title serif">{{ post.title }}</h2>
+            <h2 class="post__title serif">
+              <RouterLink :to="`/blog/${post.slug}`" class="post__link">{{ post.title }}</RouterLink>
+            </h2>
             <p class="post__excerpt">{{ post.excerpt }}</p>
             <div class="post__tags">
-              <button
-                v-for="t in post.tags"
-                :key="t"
+              <RouterLink
+                v-for="tag in post.tags"
+                :key="tag"
+                :to="{ path: '/blog', query: { tag } }"
                 class="tag"
-                @click.stop="pickTag(t)"
               >
-                {{ t }}
-              </button>
+                {{ tag }}
+              </RouterLink>
             </div>
           </article>
 
@@ -207,23 +236,25 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
         <div class="card card-pad">
           <h3 class="side-title serif">{{ t('blog.tags') }}</h3>
           <div class="tag-cloud">
-            <button
+            <RouterLink
+              to="/blog"
               class="tag"
               :class="{ 'tag--active': !currentTag }"
-              @click="pickTag('')"
+              :aria-current="!currentTag ? 'true' : null"
             >
               {{ t('blog.all') }}
-            </button>
-            <button
-              v-for="t in tags"
-              :key="t.name"
+            </RouterLink>
+            <RouterLink
+              v-for="tag in tags"
+              :key="tag.name"
+              :to="{ path: '/blog', query: { tag: tag.name } }"
               class="tag"
-              :class="{ 'tag--active': currentTag === t.name }"
-              @click="pickTag(t.name)"
+              :class="{ 'tag--active': currentTag === tag.name }"
+              :aria-current="currentTag === tag.name ? 'true' : null"
             >
-              {{ t.name }}
-              <span class="tag__count">{{ t.count }}</span>
-            </button>
+              {{ tag.name }}
+              <span class="tag__count">{{ tag.count }}</span>
+            </RouterLink>
           </div>
           <RouterLink to="/blog" class="side-all">{{ t('home.viewAll') }}</RouterLink>
         </div>
@@ -273,7 +304,7 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
   color: var(--faint);
   transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
 }
-.post__arrow:hover {
+.post:hover .post__arrow {
   color: var(--accent);
   background: var(--accent-soft);
   transform: translateX(2px);
@@ -324,6 +355,21 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
   transition: color 0.2s ease;
 }
 .post:hover .post__title { color: var(--accent); }
+
+/* 整卡可点：标题链接的伪元素铺满卡片，标签浮在它上面 */
+.post { position: relative; }
+.post__link { color: inherit; }
+.post__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+}
+.post__link:focus-visible { outline: none; }
+.post__link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 .post__excerpt {
   margin: 0 0 0.8rem;
   font-size: 0.9rem;
@@ -331,6 +377,8 @@ const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
   line-height: 1.75;
 }
 .post__tags {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;

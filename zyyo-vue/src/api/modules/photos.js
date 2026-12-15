@@ -38,6 +38,11 @@ export function addComment(id, data) {
   return http.post(`/photos/${id}/comments`, data)
 }
 
+/** 删除评论（本人或管理员）。真实后端：DELETE /api/photos/{id}/comments/{commentId} */
+export function deleteComment(id, commentId) {
+  return http.delete(`/photos/${id}/comments/${commentId}`)
+}
+
 /** 上传照片（需登录；multipart：file + category + takenDate + caption） */
 export function uploadPhoto(formData) {
   return http.post('/photos', formData, { headers: { 'Content-Type': undefined } })

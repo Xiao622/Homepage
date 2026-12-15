@@ -15,10 +15,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -110,37 +113,63 @@ public class PhotoService {
                                 .eq(PhotoComment::getPhotoId, photoId)
                                 .orderByAsc(PhotoComment::getId))
                 .stream()
-                .map(c -> Map.<String, Object>of(
-                        "id", c.getId(),
-                        "author", c.getAuthor(),
-                        "content", c.getContent(),
-                        "createdAt", c.getCreatedAt() == null ? "" : c.getCreatedAt().format(TIME_FMT)))
+                .map(this::commentToMap)
                 .collect(Collectors.toList());
     }
 
     /**
-     * 发表照片评论（访客开放）。昵称与内容必填，照片不存在 404。
+     * 发表照片评论（需登录）。作者取自登录态，不接受前端传昵称；
+     * 同一账号 10 秒内只能发一条，单条最多 200 字。
      */
-    public Map<String, Object> addComment(Long photoId, String author, String content) {
+    public Map<String, Object> addComment(Long photoId, Long userId, String username, String content) {
         if (photoMapper.selectById(photoId) == null) {
             throw new IllegalArgumentException("照片不存在");
-        }
-        if (!StringUtils.hasText(author)) {
-            throw new IllegalArgumentException("请填写昵称");
         }
         if (!StringUtils.hasText(content)) {
             throw new IllegalArgumentException("请填写评论内容");
         }
+        String text = content.trim();
+        if (text.length() > 200) {
+            throw new IllegalArgumentException("评论最多 200 字");
+        }
+        PhotoComment last = photoCommentMapper.selectOne(
+                new LambdaQueryWrapper<PhotoComment>()
+                        .eq(PhotoComment::getUserId, userId)
+                        .orderByDesc(PhotoComment::getId)
+                        .last("LIMIT 1"));
+        if (last != null && last.getCreatedAt() != null
+                && last.getCreatedAt().isAfter(LocalDateTime.now().minusSeconds(10))) {
+            throw new IllegalArgumentException("评论太快了，请 10 秒后再试");
+        }
         PhotoComment c = new PhotoComment();
         c.setPhotoId(photoId);
-        c.setAuthor(author.trim());
-        c.setContent(content.trim());
+        c.setUserId(userId);
+        c.setAuthor(username);
+        c.setContent(text);
         photoCommentMapper.insert(c);
-        return Map.of(
-                "id", c.getId(),
-                "author", c.getAuthor(),
-                "content", c.getContent(),
-                "createdAt", c.getCreatedAt() == null ? "" : c.getCreatedAt().format(TIME_FMT));
+        return commentToMap(photoCommentMapper.selectById(c.getId()));
+    }
+
+    /** 删除评论：本人可删自己的，管理员可删任意一条。 */
+    public void deleteComment(Long photoId, Long commentId, Long userId, boolean admin) {
+        PhotoComment c = photoCommentMapper.selectById(commentId);
+        if (c == null || !photoId.equals(c.getPhotoId())) {
+            throw new IllegalArgumentException("评论不存在");
+        }
+        if (!admin && !Objects.equals(c.getUserId(), userId)) {
+            throw new IllegalStateException("只能删除自己的评论");
+        }
+        photoCommentMapper.deleteById(commentId);
+    }
+
+    private Map<String, Object> commentToMap(PhotoComment c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", c.getId());
+        m.put("userId", c.getUserId());
+        m.put("author", c.getAuthor());
+        m.put("content", c.getContent());
+        m.put("createdAt", c.getCreatedAt() == null ? "" : c.getCreatedAt().format(TIME_FMT));
+        return m;
     }
 
     /**

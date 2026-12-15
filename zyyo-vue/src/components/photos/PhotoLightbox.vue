@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { photosApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
+import { useAuth } from '@/composables/useAuth'
 import { t } from '@/i18n'
 import { photoThumb, onThumbError } from '@/utils/photoThumb'
 
@@ -19,6 +20,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'uploaded', 'updated'])
 
 const { isEditMode } = useEditMode()
+const { user, isLoggedIn, isAdmin } = useAuth()
 
 const current = computed(() => props.photos[props.index] || null)
 const pageLabel = computed(() => `${props.index + 1} / ${props.photos.length}`)
@@ -50,7 +52,6 @@ function onKeydown(e) {
 /* ---------- 评论 ---------- */
 const comments = ref([])
 const loadingComments = ref(false)
-const author = ref('')
 const content = ref('')
 const posting = ref(false)
 const posted = ref(false)
@@ -68,8 +69,8 @@ async function loadComments() {
 }
 
 async function postComment() {
-  if (!author.value.trim()) {
-    alert(t('photos.nicknameRequired'))
+  if (!isLoggedIn.value) {
+    alert(t('photos.loginToComment'))
     return
   }
   if (!content.value.trim()) {
@@ -78,10 +79,8 @@ async function postComment() {
   }
   posting.value = true
   try {
-    const c = await photosApi.addComment(current.value.id, {
-      author: author.value.trim(),
-      content: content.value.trim(),
-    })
+    // 作者由后端从 token 取，前端只传内容
+    const c = await photosApi.addComment(current.value.id, { content: content.value.trim() })
     comments.value.push(c)
     content.value = ''
     posted.value = true
@@ -130,6 +129,22 @@ async function doUpload(file) {
   }
 }
 
+/** 本人或管理员可删自己的 / 任意评论 */
+function canDelete(c) {
+  if (!isLoggedIn.value || !c.userId) return false
+  return isAdmin.value || c.userId === user.value?.id
+}
+
+async function removeComment(c) {
+  if (!confirm(t('photos.deleteCommentConfirm'))) return
+  try {
+    await photosApi.deleteComment(current.value.id, c.id)
+    comments.value = comments.value.filter((x) => x.id !== c.id)
+  } catch (e) {
+    alert(e.message || t('photos.deleteCommentFailed'))
+  }
+}
+
 /* ---------- 作者描述编辑（编辑模式） ---------- */
 const editingDesc = ref(false)
 const descTaken = ref('')
@@ -166,16 +181,25 @@ watch(
   () => loadComments(),
 )
 
+const closeBtn = ref(null)
+let lastFocused = null
+
 onMounted(() => {
+  lastFocused = document.activeElement
   window.addEventListener('keydown', onKeydown)
   loadComments()
+  // 打开就把焦点放进弹窗，Esc / 方向键立即生效
+  nextTick(() => closeBtn.value?.focus())
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus()
+})
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox" role="dialog" aria-modal="true" :aria-label="t('photos.dialog')">
       <!-- 顶部栏 -->
       <div class="lb-top">
         <span class="lb-title">
@@ -201,7 +225,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           >
             {{ uploading ? t('photos.uploading') : t('photos.uploadToAlbum') }}
           </button>
-          <button class="lb-btn lb-btn--icon" :title="t('photos.closeEsc')" @click="emit('close')">
+          <button
+            ref="closeBtn"
+            class="lb-btn lb-btn--icon"
+            :title="t('photos.closeEsc')"
+            :aria-label="t('photos.closeEsc')"
+            @click="emit('close')"
+          >
             ✕
           </button>
         </span>
@@ -317,25 +347,28 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <div class="cmt__head">
                   <span class="cmt__author">{{ c.author }}</span>
                   <span class="cmt__time mono">{{ c.createdAt }}</span>
+                  <button
+                    v-if="canDelete(c)"
+                    class="cmt__del"
+                    :title="t('photos.deleteComment')"
+                    :aria-label="t('photos.deleteComment')"
+                    @click="removeComment(c)"
+                  >
+                    ✕
+                  </button>
                 </div>
                 <p class="cmt__text">{{ c.content }}</p>
               </div>
             </div>
 
-            <!-- 评论输入 -->
-            <div class="lb-comments__form">
-              <input
-                v-model="author"
-                class="cmt-input"
-                :placeholder="t('photos.nicknamePlaceholder')"
-                maxlength="32"
-                spellcheck="false"
-              />
+            <!-- 评论输入：登录后才显示 -->
+            <div v-if="isLoggedIn" class="lb-comments__form">
+              <p class="cmt-as">{{ t('photos.commentAs', { name: user?.username || '' }) }}</p>
               <textarea
                 v-model="content"
                 class="cmt-input cmt-input--area"
                 :placeholder="t('photos.commentPlaceholder')"
-                maxlength="500"
+                maxlength="200"
                 rows="2"
               />
               <button
@@ -346,6 +379,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 {{ posting ? t('photos.posting') : t('photos.postComment') }}
               </button>
               <span v-if="posted" class="cmt-ok">{{ t('photos.posted') }}</span>
+            </div>
+            <div v-else class="lb-comments__login">
+              <p class="cmt-as">{{ t('photos.loginToComment') }}</p>
+              <RouterLink class="cmt-submit" to="/login">{{ t('photos.loginBtn') }}</RouterLink>
             </div>
           </div>
         </aside>
@@ -625,6 +662,36 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   line-height: 1.6;
   word-break: break-word;
   white-space: pre-wrap;
+}
+.cmt__del {
+  border: none;
+  background: transparent;
+  color: rgba(245, 245, 245, 0.4);
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 0 0.1rem;
+  cursor: pointer;
+}
+.cmt__del:hover { color: var(--accent); }
+.cmt-as {
+  margin: 0;
+  font-size: 0.76rem;
+  color: rgba(245, 245, 245, 0.5);
+}
+.lb-comments__login {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.lb-comments__login .cmt-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 
 /* 评论输入 */

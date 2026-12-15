@@ -92,6 +92,8 @@ function cardStyleAt(i) {
           <img
             :src="photoThumb(p.url)"
             :data-full="p.url"
+            width="400"
+            height="300"
             :alt="p.caption || p.category"
             loading="lazy"
             @error="onThumbError"

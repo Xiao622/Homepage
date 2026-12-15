@@ -32,7 +32,10 @@ public class NoteService {
         LambdaQueryWrapper<Note> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
             String kw = keyword.trim();
-            wrapper.and(w -> w.like(Note::getTitle, kw).or().like(Note::getText, kw));
+            wrapper.and(w -> w.like(Note::getTitle, kw)
+                    .or().like(Note::getText, kw)
+                    .or().like(Note::getAuthor, kw)
+                    .or().like(Note::getTags, kw));
         }
         List<Note> rows = noteMapper.selectList(wrapper);
         List<NoteVO> list;
@@ -107,11 +110,31 @@ public class NoteService {
         noteMapper.deleteById(id);
     }
 
+    /** 单条详情（不存在返回 null）。 */
+    public NoteVO getNote(Long id) {
+        Note note = noteMapper.selectById(id);
+        return note == null ? null : toVO(note);
+    }
+
     /** 把前端 VO 字段写入实体。 */
     private void fillNote(Note note, NoteVO vo) {
         note.setDate(vo.getDate());
-        note.setTitle(StringUtils.hasText(vo.getTitle()) ? vo.getTitle().trim() : null);
+        note.setTitle(trim(vo.getTitle()));
         note.setText(vo.getText());
+        note.setAuthor(trim(vo.getAuthor()));
+        note.setCover(trim(vo.getCover()));
+        note.setTags(trim(vo.getTags()));
+        note.setStatus(trim(vo.getStatus()));
+        note.setLength(trim(vo.getLength()));
+        note.setRating(vo.getRating() == null ? java.math.BigDecimal.ZERO : vo.getRating());
+    }
+
+    /**
+     * 统一转成「非 null 的字符串」：空值存空串而不是 null。
+     * 这样编辑时把某个字段清空，updateById 才会真的写回去（MyBatis-Plus 默认跳过 null）。
+     */
+    private String trim(String s) {
+        return StringUtils.hasText(s) ? s.trim() : "";
     }
 
     private NoteVO toVO(Note note) {
@@ -120,6 +143,12 @@ public class NoteService {
         vo.setDate(note.getDate());
         vo.setTitle(note.getTitle());
         vo.setText(note.getText());
+        vo.setAuthor(note.getAuthor());
+        vo.setCover(note.getCover());
+        vo.setTags(note.getTags());
+        vo.setRating(note.getRating() == null ? java.math.BigDecimal.ZERO : note.getRating());
+        vo.setStatus(note.getStatus());
+        vo.setLength(note.getLength());
         vo.setExpandable(note.getExpandable());
         return vo;
     }

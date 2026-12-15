@@ -28,6 +28,11 @@ export function getNotes({ order = 'time', keyword = '' } = {}) {
 }
 
 /** 新建随记（需登录） */
+export function getNote(id) {
+  return http.get(`/notes/${id}`)
+}
+
+/** 鏂板缓闅忚锛堥渶鐧诲綍锛?*/
 export function createNote(data) {
   return http.post('/notes', data)
 }

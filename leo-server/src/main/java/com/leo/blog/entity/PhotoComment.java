@@ -18,7 +18,10 @@ public class PhotoComment {
     /** 所属照片 id */
     private Long photoId;
 
-    /** 评论者昵称 */
+    /** 评论者账号 id（历史匿名评论为 null） */
+    private Long userId;
+
+    /** 评论者昵称（发评时的用户名快照） */
     private String author;
 
     /** 评论内容 */

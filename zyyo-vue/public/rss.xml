@@ -5,8 +5,57 @@
     <link>https://fuxiaotian.tech/blog</link>
     <description>慢慢写，慢慢生活。代码、设计与生活的笔记。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 30 Nov 2026 16:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 16:00:00 GMT</lastBuildDate>
     <atom:link href="https://fuxiaotian.tech/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Leo 站点开发记录 #23：授权卡壳、数据漂移</title>
+      <link>https://fuxiaotian.tech/blog/202612150403</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612150403</guid>
+      <pubDate>Mon, 14 Dec 2026 16:00:00 GMT</pubDate>
+      <description>Cloudflare 授权到期把部署拦在第一步；账号和留言上线后，本地库与线上库又双源并写、出现数据漂移。前者记症状与解法，后者定单源同步、三道闸门和一条发布命令。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #22：留言板 —— 一级导航最后一项，登录才能说话</title>
+      <link>https://fuxiaotian.tech/blog/202612150310</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612150310</guid>
+      <pubDate>Mon, 14 Dec 2026 16:00:00 GMT</pubDate>
+      <description>想加一个留言板，最后放在一级导航末尾：独立页面、登录才能留言、站长可以在页面里直接回复。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #21：随记页重做 —— 从一句话记录到读过作品卡片墙</title>
+      <link>https://fuxiaotian.tech/blog/202612150301</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612150301</guid>
+      <pubDate>Mon, 14 Dec 2026 16:00:00 GMT</pubDate>
+      <description>随记页原来是一句话一条的时间线。这一轮把它改成了「读过的作品」：封面、连载状态、评分、标签，点进去还有详情页。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #20：登录页重做 —— 分栏、分段切换与黑白反色</title>
+      <link>https://fuxiaotian.tech/blog/202612112046</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612112046</guid>
+      <pubDate>Thu, 10 Dec 2026 16:00:00 GMT</pubDate>
+      <description>旧的登录页是一张单卡片，和站点的排版语言不搭。重做成左右分栏，把参考稿里的蓝色换成黑/白两套，并且登录成功直接回主页。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #19：游客与评论 —— 从匿名留言到账号体系</title>
+      <link>https://fuxiaotian.tech/blog/202612112030</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612112030</guid>
+      <pubDate>Thu, 10 Dec 2026 16:00:00 GMT</pubDate>
+      <description>评论栏一直是匿名的，谁都能填任意昵称。这一轮加了「游客」角色：登录才能评论，只能评论，能在相册里删自己的话。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #18：性能、图片与无障碍 —— 十项收尾</title>
+      <link>https://fuxiaotian.tech/blog/202612102330</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612102330</guid>
+      <pubDate>Wed, 09 Dec 2026 16:00:00 GMT</pubDate>
+      <description>把账算清楚的一轮：搜索和页码写进 URL、背景图砍掉 91%、删掉没用的 3D 依赖、主题跟随系统，再把标签与无障碍补齐。</description>
+    </item>
+    <item>
+      <title>Leo 站点开发记录 #17：可用性修复与两处真动效 —— 对比度、真频谱、共享元素过渡</title>
+      <link>https://fuxiaotian.tech/blog/202612050930</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612050930</guid>
+      <pubDate>Fri, 04 Dec 2026 16:00:00 GMT</pubDate>
+      <description>把自己当成第一次来的访客走一遍：修掉六个一眼能感觉到的问题，再把音乐波形和相册弹窗这两处“假动效”换成真的。</description>
+    </item>
     <item>
       <title>Leo 站点开发记录 #16：Music 页重做 —— 黑胶、控制台与音乐播放器</title>
       <link>https://fuxiaotian.tech/blog/202612011644</link>
