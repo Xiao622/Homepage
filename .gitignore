@@ -13,3 +13,6 @@ leo-server/.wrangler/
 
 # 部署工作区：脚本里有服务器口令，其余是构建产物与数据库备份，不进仓库
 deploy/
+
+# 字体源包（@fontsource 的 tgz 与分片，26MB，只给 build-fonts.js 当输入）
+font-src/

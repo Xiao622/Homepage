@@ -2,7 +2,7 @@ const fs = require('fs')
 const path = require('path')
 
 const root = 'D:/workspace/Leo/zyyo-vue'
-const work = 'C:/Users/Dell/DoubaoWork/chats/2026-12-05/fontwork'
+const work = 'D:/workspace/Leo/font-src'
 const fontsDir = path.join(root, 'src/assets/fonts')
 
 // 1. 复制字体文件
