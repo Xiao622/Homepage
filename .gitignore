@@ -10,3 +10,6 @@ leo-server/backend.log*
 
 # Cloudflare Wrangler 缓存（含账号凭据）
 leo-server/.wrangler/
+
+# 部署工作区：脚本里有服务器口令，其余是构建产物与数据库备份，不进仓库
+deploy/

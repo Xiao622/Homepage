@@ -2,7 +2,7 @@
 """修复 init.sql：整理 13 篇种子（移除错位 fragment、补回 t_post/t_tag 建表、替换旧种子块）。"""
 import pymysql
 
-base = r"C:\Users\Dell\DoubaoWork\chats\2026-09-22\new-chat-1\leo-server\src\main\resources\sql"
+base = r"D:\workspace\Leo\leo-server\src\main\resources\sql"
 
 # 1) 从数据库取 t_post / t_tag 精确 DDL
 conn = pymysql.connect(host='127.0.0.1', port=3306, user='root', password='888888', database='leo_blog', charset='utf8mb4')

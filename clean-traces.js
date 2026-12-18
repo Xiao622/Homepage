@@ -1,7 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const root = 'C:/Users/Dell/DoubaoWork/chats/2026-09-22/new-chat-1/zyyo-vue'
+const root = 'D:/workspace/Leo/zyyo-vue'
 
 const edits = [
   ['package.json', '"description": "Leo.net 的个人站点复刻 · Vue 3 + Vite 前端（预留 Spring Boot 接口层）"',

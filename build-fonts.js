@@ -1,7 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const root = 'C:/Users/Dell/DoubaoWork/chats/2026-09-22/new-chat-1/zyyo-vue'
+const root = 'D:/workspace/Leo/zyyo-vue'
 const work = 'C:/Users/Dell/DoubaoWork/chats/2026-12-05/fontwork'
 const fontsDir = path.join(root, 'src/assets/fonts')
 

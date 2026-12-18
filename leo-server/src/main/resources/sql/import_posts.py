@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """导入 13 篇开发记录到 leo_blog，并生成 init.sql 的 t_post/t_tag 种子片段。"""
 import sys, io, pymysql
-sys.path.insert(0, r"C:\Users\Dell\DoubaoWork\chats\2026-09-22\new-chat-1\leo-server\src\main\resources\sql")
+sys.path.insert(0, r"D:\workspace\Leo\leo-server\src\main\resources\sql")
 from posts_data import POSTS
 
 conn = pymysql.connect(host='127.0.0.1', port=3306, user='root', password='888888', database='leo_blog', charset='utf8mb4')
@@ -56,7 +56,7 @@ lines.append("INSERT INTO `t_tag` (`name`, `count`) VALUES")
 lines.append(", ".join("(%s, %d)" % (sql_str(k), v) for k, v in tags_sorted) + ";")
 
 frag = "\n".join(lines)
-out = r"C:\Users\Dell\DoubaoWork\chats\2026-09-22\new-chat-1\leo-server\src\main\resources\sql\seed_posts_fragment.sql"
+out = r"D:\workspace\Leo\leo-server\src\main\resources\sql\seed_posts_fragment.sql"
 with open(out, "w", encoding="utf-8") as f:
     f.write(frag)
 print("fragment written:", out, "chars:", len(frag))
