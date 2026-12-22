@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-22T13:21:33.057Z",
+  "posts": [
+    {
+      "id": 24,
+      "slug": "202612150403",
+      "date": "2026.12.15",
+      "title": "Leo 站点开发记录 #23：授权卡壳、数据漂移",
+      "excerpt": "Cloudflare 授权到期把部署拦在第一步；账号和留言上线后，本地库与线上库又双源并写、出现数据漂移。前者记症状与解法，后者定单源同步、三道闸门和一条发布命令。",
+      "content": null,
+      "minutes": 7,
+      "tags": [
+        "本站",
+        "后端",
+        "踩坑"
+      ]
+    },
+    {
+      "id": 23,
+      "slug": "202612150310",
+      "date": "2026.12.15",
+      "title": "Leo 站点开发记录 #22：留言板 —— 一级导航最后一项，登录才能说话",
+      "excerpt": "想加一个留言板，最后放在一级导航末尾：独立页面、登录才能留言、站长可以在页面里直接回复。",
+      "content": null,
+      "minutes": 5,
+      "tags": [
+        "本站",
+        "后端"
+      ]
+    },
+    {
+      "id": 22,
+      "slug": "202612150301",
+      "date": "2026.12.15",
+      "title": "Leo 站点开发记录 #21：随记页重做 —— 从一句话记录到读过作品卡片墙",
+      "excerpt": "随记页原来是一句话一条的时间线。这一轮把它改成了「读过的作品」：封面、连载状态、评分、标签，点进去还有详情页。",
+      "content": null,
+      "minutes": 6,
+      "tags": [
+        "本站",
+        "前端"
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "id": 21,
+      "date": "2026-9-29",
+      "title": "枪火、铅灰与玫瑰",
+      "text": "你曾行走于光明，因为你从那里得到过爱、宽恕以及幸福。这样的人，往往执着于将光明播散到世界的每一个角落。",
+      "author": null,
+      "cover": null,
+      "tags": null,
+      "rating": 0,
+      "status": null,
+      "length": null,
+      "expandable": false
+    },
+    {
+      "id": 3,
+      "date": "2026-9-24",
+      "title": null,
+      "text": "选择的增多不等同于自由的实现。在数据与算法精心钩织的回音室里，思想会逐渐趋同。",
+      "author": null,
+      "cover": null,
+      "tags": null,
+      "rating": 0,
+      "status": null,
+      "length": null,
+      "expandable": false
+    },
+    {
+      "id": 1,
+      "date": "2026-5-17",
+      "title": null,
+      "text": "盛夏午后的林间温度攀升到三十四度，浓密的枝叶勉强筛下几缕碎金似的阳光，那只金桔般的小猫正蜷在邻居庭院的墙头上打盹，耳尖偶尔会被掠过的蝉鸣惊得轻轻颤动一下",
+      "author": null,
+      "cover": null,
+      "tags": null,
+      "rating": 0,
+      "status": null,
+      "length": null,
+      "expandable": false
+    }
+  ],
+  "photos": [
+    {
+      "id": 36,
+      "url": "/uploads/photos/1791877495214-7b029f17.jpg",
+      "category": "2026小红薯Redland漫展",
+      "takenDate": "2026-10",
+      "caption": "coserAye+一口岁岁冰"
+    },
+    {
+      "id": 35,
+      "url": "/uploads/photos/1791877412575-8add2dfa.jpg",
+      "category": "2026小红薯Redland漫展",
+      "takenDate": "2026-10",
+      "caption": "coser是己不是已 獠隐"
+    },
+    {
+      "id": 34,
+      "url": "/uploads/photos/1791877330215-6dad1e92.jpg",
+      "category": "2026小红薯Redland漫展",
+      "takenDate": "2026-10",
+      "caption": "coser幺鸡w 赫希黎"
+    },
+    {
+      "id": 33,
+      "url": "/uploads/photos/1791877273663-96e0cff9.jpg",
+      "category": "2026小红薯Redland漫展",
+      "takenDate": "2026-10",
+      "caption": "不知道什么coser"
+    },
+    {
+      "id": 32,
+      "url": "/uploads/photos/1791877253285-f7f0f6b8.jpg",
+      "category": "2026小红薯Redland漫展",
+      "takenDate": "2026-10",
+      "caption": "流萤coser"
+    }
+  ],
+  "marqueeTags": [
+    "TypeScript",
+    "React",
+    "Astro",
+    "Tailwind",
+    "Node.js",
+    "Git",
+    "Docker",
+    "REST",
+    "Figma",
+    "Typography",
+    "Color",
+    "Terminal",
+    "Writing",
+    "Running"
+  ]
+}

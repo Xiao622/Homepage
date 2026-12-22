@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "prebuild": "node scripts/gen-feeds.mjs",
+    "prebuild": "node scripts/gen-feeds.mjs && node scripts/gen-home-data.mjs",
     "gen:feeds": "node scripts/gen-feeds.mjs",
+    "gen:home": "node scripts/gen-home-data.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

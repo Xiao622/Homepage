@@ -10,6 +10,7 @@ import SiteInfoCard from '@/components/home/SiteInfoCard.vue'
 import PhotosCard from '@/components/home/PhotosCard.vue'
 import TagMarquee from '@/components/home/TagMarquee.vue'
 import { blogApi, notesApi } from '@/api'
+import { getStaticHome } from '@/api/staticHome'
 import { t } from '@/i18n'
 
 /**
@@ -21,9 +22,12 @@ import { t } from '@/i18n'
  *   第 2 行：Map｜Quote｜Photos
  *   第 3 行：SiteInfo（跨满 3 列，1/3 高）
  */
-const latestPosts = ref([])
-const latestNotes = ref([])
-const loading = ref(true)
+// 首屏快照：构建时内联进 HTML，先用它渲染，再用 /api 的最新结果覆盖。
+// 这样接口再慢也只是「稍后更新」，不会挡住首屏。
+const boot = getStaticHome()
+const latestPosts = ref(boot?.posts?.length ? boot.posts : [])
+const latestNotes = ref(boot?.notes?.length ? boot.notes.slice(0, 3) : [])
+const loading = ref(!(latestPosts.value.length || latestNotes.value.length))
 
 onMounted(async () => {
   try {
@@ -31,8 +35,8 @@ onMounted(async () => {
       blogApi.getPosts({ page: 1, pageSize: 3 }),
       notesApi.getNotes({ order: 'time' }),
     ])
-    latestPosts.value = posts.list
-    latestNotes.value = notes.list.slice(0, 3)
+    if (posts?.list?.length) latestPosts.value = posts.list
+    if (notes?.list?.length) latestNotes.value = notes.list.slice(0, 3)
   } catch (e) {
     console.error('Home data load failed:', e)
   } finally {

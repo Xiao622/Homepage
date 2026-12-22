@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { photosApi } from '@/api'
+import { getStaticHome } from '@/api/staticHome'
 import { t } from '@/i18n'
 import { photoThumb, onThumbError } from '@/utils/photoThumb'
 
@@ -11,17 +12,21 @@ import { photoThumb, onThumbError } from '@/utils/photoThumb'
  *  - 取最近 5 张（缩略图），初始把中间那张摆正（左右各有邻居，扇形才对称）
  *  - 点「View all →」进 /photos 全量照片墙
  */
-const photos = ref([])
-const active = ref(0)
-const loading = ref(true)
+const boot = getStaticHome()
+const photos = ref(boot?.photos?.length ? boot.photos : [])
+const active = ref(Math.floor(photos.value.length / 2))
+const loading = ref(!photos.value.length)
 
 onMounted(async () => {
   try {
     const data = await photosApi.getPhotos({ limit: 5 })
-    photos.value = (data && data.list) || []
-    active.value = Math.floor(photos.value.length / 2)
+    const list = (data && data.list) || []
+    if (list.length) {
+      photos.value = list
+      active.value = Math.floor(list.length / 2)
+    }
   } catch {
-    photos.value = []
+    /* 保留首屏快照里的照片 */
   } finally {
     loading.value = false
   }

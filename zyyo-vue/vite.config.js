@@ -2,6 +2,31 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+
+// 把首页首屏快照（public/data/home.json）内联进 index.html。
+// 首屏渲染不再等 /api：HTML 本身就带着最新文章 / 随记 / 照片 / 跑马灯标签，
+// 网络再慢也不会出现「骨架屏等 30 秒」。开发环境不注入，保持原有行为。
+function inlineHomeData() {
+  const file = fileURLToPath(new URL('./public/data/home.json', import.meta.url))
+  return {
+    name: 'inline-home-data',
+    apply: 'build',
+    transformIndexHtml(html) {
+      if (!existsSync(file)) return html
+      try {
+        const raw = JSON.parse(readFileSync(file, 'utf8'))
+        // 防止内容里出现 </script> 提前闭合标签
+        const safe = JSON.stringify(raw).replace(/</g, '\\u003c')
+        const tag = `<script>window.__LEO_HOME__=${safe}</script>`
+        return html.replace('<script type="module"', `${tag}\n    <script type="module"`)
+      } catch (e) {
+        console.warn('[inline-home-data] 读取快照失败，跳过注入：', e.message)
+        return html
+      }
+    },
+  }
+}
 
 // 豆包内置浏览器对「经代理转发的 /api/music 列表 GET 响应」存在挂起 bug（永久 pending），
 // 但同一后端响应用 curl 秒回、静态 JSON 却能正常 fetch。
@@ -65,7 +90,7 @@ function musicBypass() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), musicBypass()],
+  plugins: [vue(), musicBypass(), inlineHomeData()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
