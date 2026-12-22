@@ -88,9 +88,160 @@ function musicBypass() {
   }
 }
 
+// 首屏字体预加载（“先备好笔再写字”）。
+// 字体按 unicode-range 拆成 100 多片，浏览器要等 CSS 下载完、布局时才发现缺字再去取，
+// 在慢链路上就是「先显示系统字体，几秒后才跳成宋体」。
+// 这里在构建时按首页实际用到的汉字，算出最值钱的几个分片，直接 <link rel="preload">，
+// 让字体请求和 CSS/JS 同时出发；同时固定预载两个拉丁分片（数字、英文、代码用）。
+function preloadFonts() {
+  const MAX_FACES = 5
+  const MAX_BYTES = 460 * 1024
+
+  function parseRanges(text) {
+    return text
+      .split(',')
+      .map((tok) => tok.trim())
+      .map((tok) => {
+        const m = /^U\+([0-9a-f]+)(?:-([0-9a-f]+))?$/i.exec(tok)
+        if (!m) return null
+        const start = parseInt(m[1], 16)
+        return [start, m[2] ? parseInt(m[2], 16) : start]
+      })
+      .filter(Boolean)
+  }
+
+  return {
+    name: 'preload-fonts',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const html = Object.values(bundle).find(
+        (f) => f.type === 'asset' && f.fileName.endsWith('.html'),
+      )
+      if (!html || typeof html.source !== 'string') return
+
+      // 1) 从打包后的 CSS 里还原每个 @font-face 覆盖的码位
+      const faces = []
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'asset' || !file.fileName.endsWith('.css')) continue
+        const css = String(file.source)
+        const re = /@font-face\{([^}]+)\}/g
+        let m
+        while ((m = re.exec(css))) {
+          const body = m[1]
+          const url = /url\(([^)]+)\)/.exec(body)?.[1]?.replace(/["']/g, '')
+          const range = /unicode-range:([^;]+)/.exec(body)?.[1]
+          if (!url || !range) continue
+          const asset = bundle[url.replace(/^\//, '')]
+          const bytes = asset && asset.type === 'asset' ? asset.source.byteLength || 0 : 0
+          faces.push({ url, ranges: parseRanges(range), bytes })
+        }
+      }
+      if (!faces.length) return
+
+      // 2) 统计首页静态文案里的汉字（取不到就退化成「只预载拉丁」）
+      const counts = new Map()
+      const cjk = /[\u2e80-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/gu
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue
+        if (!/HomeView|index-|SiteHeader|SiteFooter/.test(file.fileName)) continue
+        for (const ch of (file.code || '').match(cjk) || []) {
+          counts.set(ch, (counts.get(ch) || 0) + 1)
+        }
+      }
+      const chars = [...counts.keys()]
+      const totalWeight = chars.reduce((s, ch) => s + counts.get(ch), 0)
+
+      const covers = (face, cp) => face.ranges.some(([a, b]) => cp >= a && cp <= b)
+
+      // 3) 拉丁分片先占两个名额（英文、数字、代码都靠它）
+      const selected = []
+      for (const face of faces) {
+        if (face.bytes > 80 * 1024) continue
+        if (!covers(face, 0x41) || !covers(face, 0x61)) continue
+        if (selected.some((f) => f.url === face.url)) continue
+        selected.push(face)
+        if (selected.length >= 2) break
+      }
+
+      // 4) 汉字分片按「覆盖的字符权重」贪心取，直到 85% 或名额 / 体积到顶
+      // 首屏主标语的字额外加权：它一变字体，整页观感就“跳”一下
+      const PRIORITY_TEXT = '慢慢写，慢慢生活'
+      const weightOf = (ch) => (PRIORITY_TEXT.includes(ch) ? 20 : 1)
+      const scored = faces
+        .map((face) => {
+          let score = 0
+          for (const ch of chars) {
+            if (covers(face, ch.codePointAt(0))) score += counts.get(ch) * weightOf(ch)
+          }
+          return { face, score }
+        })
+        .filter((x) => x.score > 0 && x.face.bytes <= 110 * 1024)
+        .sort((a, b) => b.score - a.score)
+
+      const covered = new Set()
+      let bytes = selected.reduce((s, f) => s + f.bytes, 0)
+      for (const { face } of scored) {
+        if (selected.length >= 2 + MAX_FACES) break
+        if (bytes + face.bytes > MAX_BYTES) continue
+        if (selected.some((f) => f.url === face.url)) continue
+        selected.push(face)
+        bytes += face.bytes
+        for (const ch of chars) {
+          if (covers(face, ch.codePointAt(0))) covered.add(ch)
+        }
+        const coveredWeight = [...covered].reduce((s, ch) => s + counts.get(ch), 0)
+        if (totalWeight && coveredWeight / totalWeight >= 0.85) break
+      }
+
+      if (!selected.length) return
+      // 主标语的字必须备齐：贪心按词频会漏掉“慢”这种只出现两三次、但在标题里的字
+      for (const ch of PRIORITY_TEXT) {
+        if (covered.has(ch)) continue
+        const face = faces.find(
+          (f) => covers(f, ch.codePointAt(0)) && !selected.some((s) => s.url === f.url),
+        )
+        if (face && bytes + face.bytes <= MAX_BYTES + 120 * 1024) {
+          selected.push(face)
+          bytes += face.bytes
+          covered.add(ch)
+        }
+      }
+      // 标题 / 导航要用的分片优先，其余分片让一让 JS，别在慢链路上互相抢带宽
+      const heroUrls = new Set(
+        selected
+          .filter(
+            (f) =>
+              covers(f, 0x41) ||
+              [...PRIORITY_TEXT].some((ch) => covers(f, ch.codePointAt(0))),
+          )
+          .map((f) => f.url),
+      )
+      const links = selected
+        .map(
+          (f) =>
+            `    <link rel="preload" as="font" type="font/woff2" crossorigin${
+              heroUrls.has(f.url) ? '' : ' fetchpriority="low"'
+            } href="${f.url}" />`,
+        )
+        .join('\n')
+      html.source = html.source.replace('</head>', `${links}\n  </head>`)
+      const kb = Math.round(bytes / 1024)
+      const coveredPct = totalWeight
+        ? Math.round(
+            ([...covered].reduce((s, ch) => s + counts.get(ch), 0) / totalWeight) * 100,
+          )
+        : 0
+      console.log(
+        `[preload-fonts] 预载 ${selected.length} 个分片 / ${kb} KB，覆盖首页汉字 ${coveredPct}%`,
+      )
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), musicBypass(), inlineHomeData()],
+  plugins: [vue(), musicBypass(), inlineHomeData(), preloadFonts()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

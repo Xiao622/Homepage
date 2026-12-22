@@ -4,7 +4,7 @@ import { photosApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
 import PhotoLightbox from '@/components/photos/PhotoLightbox.vue'
 import { t } from '@/i18n'
-import { photoThumb } from '@/utils/photoThumb'
+import { photoSmall, photoThumb, onThumbError } from '@/utils/photoThumb'
 import { morphPhoto } from '@/utils/photoMorph'
 
 /**
@@ -270,12 +270,9 @@ async function load() {
 
 function onImgError(e) {
   const img = e.target
-  // 缩略图缺失（例如刚上传还没跑脚本）→ 先回退原图，原图也失败才标记破损
-  if (!img.dataset.thumbFallback && img.dataset.full) {
-    img.dataset.thumbFallback = '1'
-    img.src = img.dataset.full
-    return
-  }
+  // 样式样张 → 1600 大图 → 原图（刚上传还没跑缩略图脚本时会走到最后一步）
+  onThumbError(e)
+  if (img.dataset.broken !== '1') return
   const fig = img.closest('.shot')
   if (fig) fig.classList.add('shot--broken')
   img.style.visibility = 'hidden'
@@ -386,7 +383,8 @@ onBeforeUnmount(() => closeLightbox())
                 @click="openLightbox(g, i, $event)"
               >
                 <img
-                  :src="photoThumb(p.url)"
+                  :src="photoSmall(p.url)"
+                  :data-md="photoThumb(p.url)"
                   :data-full="p.url"
                   :data-photo-id="p.id"
                   width="400"

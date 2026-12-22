@@ -5,7 +5,7 @@ import { photosApi } from '@/api'
 import { useEditMode } from '@/composables/useEditMode'
 import PhotoLightbox from '@/components/photos/PhotoLightbox.vue'
 import { t } from '@/i18n'
-import { photoThumb } from '@/utils/photoThumb'
+import { photoSmall, photoThumb, onThumbError } from '@/utils/photoThumb'
 import { morphPhoto } from '@/utils/photoMorph'
 
 /**
@@ -242,12 +242,9 @@ async function load() {
 
 function onImgError(e) {
   const img = e.target
-  if (!img.dataset.thumbFallback && img.dataset.full) {
-    img.dataset.thumbFallback = '1'
-    img.src = img.dataset.full
-    return
-  }
-  img.closest('figure')?.classList.add('photo--broken')
+  // 样张 → 1600 → 原图，走到底才判定破损
+  onThumbError(e)
+  if (img.dataset.broken === '1') img.closest('figure')?.classList.add('photo--broken')
 }
 
 watch(isEditMode, () => {
@@ -342,7 +339,8 @@ onBeforeUnmount(() => closeLightbox())
       >
         <div class="photo__imgwrap" @click="openLightbox(i, $event)">
           <img
-            :src="photoThumb(p.url)"
+            :src="photoSmall(p.url)"
+            :data-md="photoThumb(p.url)"
             :data-full="p.url"
             :data-photo-id="p.id"
             width="400"

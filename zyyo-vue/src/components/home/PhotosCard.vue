@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { photosApi } from '@/api'
 import { getStaticHome } from '@/api/staticHome'
 import { t } from '@/i18n'
-import { photoThumb, onThumbError } from '@/utils/photoThumb'
+import { photoSmall, photoThumb, onThumbError } from '@/utils/photoThumb'
 
 /**
  * 首页 Photos 卡：封面流（cover flow）。
@@ -95,7 +95,8 @@ function cardStyleAt(i) {
           @click="select(i)"
         >
           <img
-            :src="photoThumb(p.url)"
+            :src="photoSmall(p.url)"
+            :data-md="photoThumb(p.url)"
             :data-full="p.url"
             width="400"
             height="300"
