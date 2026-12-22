@@ -635,7 +635,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="container container--board music-page">
     <div class="shell">
-    <!-- 页头 -->
+    <!-- 页头：左侧栏目标题，右侧标语与曲目列同一条竖线 -->
     <header class="music-head">
       <div class="head-main">
         <p class="kicker">
@@ -709,11 +709,6 @@ onBeforeUnmount(() => {
           </span>
           <span class="vinyl-glare" aria-hidden="true"></span>
         </div>
-
-        <p class="vinyl-caption">
-          <span>{{ t('music.vinylSeries') }}</span>
-          <span :class="{ 'is-live': isSpinning }">{{ vinylStatus }}</span>
-        </p>
       </div>
 
       <!-- 右：控制台 -->
@@ -721,7 +716,6 @@ onBeforeUnmount(() => {
         <div v-if="displayTrack" class="panel">
           <div class="panel-head">
             <div class="panel-title" :key="displayTrack.id">
-              <span class="panel-side">{{ t('music.panelSide', { n: pad(displayIndex + 1) }) }}</span>
               <h2 class="panel-name">{{ displayTrack.title }}</h2>
               <em class="panel-sub">{{ subLine }}</em>
             </div>
@@ -908,10 +902,6 @@ onBeforeUnmount(() => {
               </div>
             </li>
           </ol>
-
-          <p class="keys mono">
-            <span>{{ t('music.keysHint') }}</span>
-          </p>
         </div>
 
         <!-- 空态 -->
@@ -921,6 +911,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
+    <p class="vinyl-caption">
+      <span>{{ t('music.vinylSeries') }}</span>
+      <span :class="{ 'is-live': isSpinning }">{{ vinylStatus }}</span>
+    </p>
     </div>
 
     <!-- 上传弹窗 -->
@@ -975,14 +970,14 @@ onBeforeUnmount(() => {
    ============================================================ */
 
 .music-page {
-  padding-top: 2.2rem;
-  padding-bottom: 4rem;
+  padding-top: 1.2rem;
+  padding-bottom: 1.4rem;
 }
 
 /* 唱片机整体：装进本站的玻璃卡片，压住背景图的杂色 */
 .shell {
   position: relative;
-  padding: clamp(1.3rem, 2.6vw, 2.5rem);
+  padding: clamp(0.9rem, 1.4vw, 1.3rem) clamp(1rem, 1.8vw, 1.7rem) clamp(1.3rem, 1.9vw, 1.8rem);
   border-radius: var(--card-radius);
   border: 1px solid var(--card-border);
   background: var(--card-bg);
@@ -1009,13 +1004,22 @@ onBeforeUnmount(() => {
 /* ---------- 页头 ---------- */
 .music-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(15rem, 0.85fr);
+  /* 与 stage 同列宽：右侧标语恰好落在曲目列的竖线上 */
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
   align-items: end;
-  gap: clamp(1.5rem, 3vw, 3rem);
-  padding-bottom: clamp(2rem, 3vw, 3rem);
+  column-gap: clamp(1.2rem, 2.4vw, 2.4rem);
+  padding-top: clamp(0.35rem, 0.7vw, 0.7rem);
+  padding-bottom: clamp(0.6rem, 1vw, 0.9rem);
 }
 
 .head-main {
+  min-width: 0;
+}
+
+.head-side {
+  display: grid;
+  gap: 0.32rem;
+  justify-items: start;
   min-width: 0;
 }
 
@@ -1040,25 +1044,19 @@ onBeforeUnmount(() => {
 }
 
 .music-head h1 {
-  margin: 0.85rem 0 0;
+  margin: 0.1rem 0 0;
   font-family: var(--font-serif);
-  font-size: clamp(2.5rem, 5.6vw, 4rem);
+  font-size: clamp(1.9rem, 2.8vw, 2.5rem);
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.02;
   color: var(--text);
 }
 
-.head-side {
-  display: grid;
-  gap: 0.85rem;
-  padding-bottom: 0.2rem;
-}
-
 .tagline {
-  margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.75;
+  margin: 0.15rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
   color: var(--muted);
 }
 
@@ -1091,9 +1089,11 @@ onBeforeUnmount(() => {
 .head-tools {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.8rem;
-  min-height: 1.6rem;
+}
+.head-tools:empty {
+  display: none;
 }
 
 .upload-btn {
@@ -1118,27 +1118,26 @@ onBeforeUnmount(() => {
 
 /* ---------- 舞台 ---------- */
 .stage {
+  /* 黑胶尺寸同时受栏宽和视口高度约束，矮屏自动收小，整块不用滚 */
+  --vinyl: min(100%, 27rem, 46vh);
   display: grid;
   grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
-  align-items: start;
-  gap: clamp(2rem, 4.5vw, 4.5rem);
+  align-items: center;
+  gap: clamp(1.2rem, 2.4vw, 2.4rem);
 }
 
 /* ---------- 黑胶 ---------- */
 .vinyl-col {
-  position: sticky;
-  top: 5.5rem;
-  align-self: stretch;
-  align-content: center;
+  align-self: center;
   display: grid;
   justify-items: center;
-  gap: 1.35rem;
+  gap: 0.8rem;
   min-width: 0;
 }
 
 .vinyl {
   position: relative;
-  width: min(100%, 26rem);
+  width: var(--vinyl, min(100%, 27rem, 46vh));
   aspect-ratio: 1 / 1;
   border-radius: 50%;
   cursor: grab;
@@ -1301,8 +1300,10 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  width: min(100%, 26rem);
-  margin: 0;
+  width: 100%;
+  margin: clamp(0.5rem, 1vw, 0.9rem) 0 0;
+  padding-top: clamp(0.45rem, 0.8vw, 0.7rem);
+  border-top: 1px solid var(--card-border);
   font-family: var(--font-mono);
   font-size: 0.6rem;
   letter-spacing: 0.2em;
@@ -1315,15 +1316,15 @@ onBeforeUnmount(() => {
 /* ---------- 控制台 ---------- */
 .console {
   display: grid;
-  gap: clamp(1.75rem, 3vw, 2.75rem);
+  gap: clamp(0.9rem, 1.5vw, 1.3rem);
   min-width: 0;
-  padding-top: 0.25rem;
+  padding-top: 0;
 }
 
 .panel {
   display: grid;
-  gap: 1rem;
-  padding-top: 1.1rem;
+  gap: 0.7rem;
+  padding-top: 0.8rem;
   border-top: 1px solid var(--card-border);
   position: relative;
 }
@@ -1367,17 +1368,10 @@ onBeforeUnmount(() => {
   }
 }
 
-.panel-side {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.22em;
-  color: var(--accent);
-}
-
 .panel-name {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.5rem, 2.6vw, 1.95rem);
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
   font-weight: 600;
   line-height: 1.25;
   color: var(--text);
@@ -1427,7 +1421,7 @@ onBeforeUnmount(() => {
 .panel-wave {
   display: block;
   width: 100%;
-  height: 54px;
+  height: 42px;
   opacity: 0.74;
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1440,7 +1434,7 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   align-items: center;
-  height: 40px;
+  height: 30px;
   cursor: pointer;
   touch-action: none;
 }
@@ -1698,7 +1692,7 @@ onBeforeUnmount(() => {
   grid-template-columns: 1.7rem minmax(0, 1fr) auto 1.1rem auto;
   align-items: center;
   gap: 0.9rem;
-  padding: 0.8rem 0.5rem;
+  padding: 0.6rem 0.5rem;
   border-radius: 0.4rem;
   cursor: pointer;
   transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s ease;
@@ -1818,29 +1812,6 @@ onBeforeUnmount(() => {
   background: rgba(229, 72, 77, 0.08);
 }
 
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 1rem 0 0;
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-.keys kbd {
-  display: inline-block;
-  min-width: 1.1rem;
-  margin: 0 0.15rem;
-  padding: 0.05rem 0.25rem;
-  border: 1px solid var(--card-border);
-  border-radius: 3px;
-  text-align: center;
-  font-family: inherit;
-  font-size: 0.6rem;
-  color: var(--text);
-  opacity: 0.85;
-}
-
 /* ---------- 空态 ---------- */
 .list-empty {
   padding: 2.6rem 1rem;
@@ -1954,14 +1925,13 @@ onBeforeUnmount(() => {
   .music-head {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 1.5rem;
+    row-gap: 0.6rem;
   }
   .stage {
     grid-template-columns: minmax(0, 1fr);
-    gap: clamp(2rem, 5vw, 3rem);
+    gap: clamp(1.6rem, 4vw, 2.4rem);
   }
   .vinyl-col {
-    position: static;
     width: min(100%, 24rem);
     margin-inline: auto;
   }
@@ -2024,9 +1994,6 @@ onBeforeUnmount(() => {
   }
   .list-time {
     font-size: 0.58rem;
-  }
-  .keys {
-    display: none;
   }
   .panel-wave {
     height: 44px;
