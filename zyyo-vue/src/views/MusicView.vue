@@ -1421,7 +1421,7 @@ onBeforeUnmount(() => {
 .panel-wave {
   display: block;
   width: 100%;
-  height: 42px;
+  height: 88px;
   opacity: 0.74;
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }

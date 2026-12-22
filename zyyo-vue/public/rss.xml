@@ -5,8 +5,15 @@
     <link>https://fuxiaotian.tech/blog</link>
     <description>慢慢写，慢慢生活。代码、设计与生活的笔记。</description>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 14 Dec 2026 16:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 16:00:00 GMT</lastBuildDate>
     <atom:link href="https://fuxiaotian.tech/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Leo 站点开发记录 #24：先备好笔再写字 —— 缓存、首屏快照、字体预载与照片分档</title>
+      <link>https://fuxiaotian.tech/blog/202612222206</link>
+      <guid isPermaLink="true">https://fuxiaotian.tech/blog/202612222206</guid>
+      <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+      <description>首页从「等接口 30 秒」变成「HTML 自带内容」，靠的是长缓存、构建期快照、字体预载和照片分档四件事。这里记下每件事的原因、做法、代价和实测数字。</description>
+    </item>
     <item>
       <title>Leo 站点开发记录 #23：授权卡壳、数据漂移</title>
       <link>https://fuxiaotian.tech/blog/202612150403</link>
